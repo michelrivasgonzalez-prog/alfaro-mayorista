@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PendingModule } from "@/components/pending-module";
-export const Route = createFileRoute("/configuracion")({
+export const Route = createFileRoute("/_authenticated/configuracion")({
   head: () => ({ meta: [
     { title: "Configuración · AlFaro Mayorista" },
     { name: "description", content: "Tasa USD→CUP, gavetas y datos de demostración." },

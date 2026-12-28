@@ -54,10 +54,10 @@ export function ProductDialog({ children }: { children: ReactNode }) {
     setAllowFraction(false);
   }
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
     try {
-      actions.addProduct({
+      await actions.addProduct({
         name,
         category,
         presentation,

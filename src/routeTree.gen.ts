@@ -9,118 +9,136 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as CajaRouteImport } from './routes/caja'
-import { Route as ClientesRouteImport } from './routes/clientes'
-import { Route as ConfiguracionRouteImport } from './routes/configuracion'
-import { Route as EntradasRouteImport } from './routes/entradas'
-import { Route as GastosRouteImport } from './routes/gastos'
-import { Route as InventarioRouteImport } from './routes/inventario'
-import { Route as PedidosRouteImport } from './routes/pedidos'
-import { Route as ProveedoresRouteImport } from './routes/proveedores'
-import { Route as ReportesRouteImport } from './routes/reportes'
-import { Route as VentasRouteImport } from './routes/ventas'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedCajaRouteImport } from './routes/_authenticated/caja'
+import { Route as AuthenticatedClientesRouteImport } from './routes/_authenticated/clientes'
+import { Route as AuthenticatedConfiguracionRouteImport } from './routes/_authenticated/configuracion'
+import { Route as AuthenticatedEntradasRouteImport } from './routes/_authenticated/entradas'
+import { Route as AuthenticatedGastosRouteImport } from './routes/_authenticated/gastos'
+import { Route as AuthenticatedInventarioRouteImport } from './routes/_authenticated/inventario'
+import { Route as AuthenticatedPedidosRouteImport } from './routes/_authenticated/pedidos'
+import { Route as AuthenticatedProveedoresRouteImport } from './routes/_authenticated/proveedores'
+import { Route as AuthenticatedReportesRouteImport } from './routes/_authenticated/reportes'
+import { Route as AuthenticatedVentasRouteImport } from './routes/_authenticated/ventas'
 
-const IndexRoute = IndexRouteImport.update({
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const CajaRoute = CajaRouteImport.update({
+const AuthenticatedCajaRoute = AuthenticatedCajaRouteImport.update({
   id: '/caja',
   path: '/caja',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const ClientesRoute = ClientesRouteImport.update({
+const AuthenticatedClientesRoute = AuthenticatedClientesRouteImport.update({
   id: '/clientes',
   path: '/clientes',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const ConfiguracionRoute = ConfiguracionRouteImport.update({
-  id: '/configuracion',
-  path: '/configuracion',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EntradasRoute = EntradasRouteImport.update({
+const AuthenticatedConfiguracionRoute =
+  AuthenticatedConfiguracionRouteImport.update({
+    id: '/configuracion',
+    path: '/configuracion',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedEntradasRoute = AuthenticatedEntradasRouteImport.update({
   id: '/entradas',
   path: '/entradas',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const GastosRoute = GastosRouteImport.update({
+const AuthenticatedGastosRoute = AuthenticatedGastosRouteImport.update({
   id: '/gastos',
   path: '/gastos',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const InventarioRoute = InventarioRouteImport.update({
+const AuthenticatedInventarioRoute = AuthenticatedInventarioRouteImport.update({
   id: '/inventario',
   path: '/inventario',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const PedidosRoute = PedidosRouteImport.update({
+const AuthenticatedPedidosRoute = AuthenticatedPedidosRouteImport.update({
   id: '/pedidos',
   path: '/pedidos',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const ProveedoresRoute = ProveedoresRouteImport.update({
-  id: '/proveedores',
-  path: '/proveedores',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ReportesRoute = ReportesRouteImport.update({
+const AuthenticatedProveedoresRoute =
+  AuthenticatedProveedoresRouteImport.update({
+    id: '/proveedores',
+    path: '/proveedores',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedReportesRoute = AuthenticatedReportesRouteImport.update({
   id: '/reportes',
   path: '/reportes',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const VentasRoute = VentasRouteImport.update({
+const AuthenticatedVentasRoute = AuthenticatedVentasRouteImport.update({
   id: '/ventas',
   path: '/ventas',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/caja': typeof CajaRoute
-  '/clientes': typeof ClientesRoute
-  '/configuracion': typeof ConfiguracionRoute
-  '/entradas': typeof EntradasRoute
-  '/gastos': typeof GastosRoute
-  '/inventario': typeof InventarioRoute
-  '/pedidos': typeof PedidosRoute
-  '/proveedores': typeof ProveedoresRoute
-  '/reportes': typeof ReportesRoute
-  '/ventas': typeof VentasRoute
+  '/': typeof AuthenticatedIndexRoute
+  '/auth': typeof AuthRoute
+  '/caja': typeof AuthenticatedCajaRoute
+  '/clientes': typeof AuthenticatedClientesRoute
+  '/configuracion': typeof AuthenticatedConfiguracionRoute
+  '/entradas': typeof AuthenticatedEntradasRoute
+  '/gastos': typeof AuthenticatedGastosRoute
+  '/inventario': typeof AuthenticatedInventarioRoute
+  '/pedidos': typeof AuthenticatedPedidosRoute
+  '/proveedores': typeof AuthenticatedProveedoresRoute
+  '/reportes': typeof AuthenticatedReportesRoute
+  '/ventas': typeof AuthenticatedVentasRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/caja': typeof CajaRoute
-  '/clientes': typeof ClientesRoute
-  '/configuracion': typeof ConfiguracionRoute
-  '/entradas': typeof EntradasRoute
-  '/gastos': typeof GastosRoute
-  '/inventario': typeof InventarioRoute
-  '/pedidos': typeof PedidosRoute
-  '/proveedores': typeof ProveedoresRoute
-  '/reportes': typeof ReportesRoute
-  '/ventas': typeof VentasRoute
+  '/auth': typeof AuthRoute
+  '/caja': typeof AuthenticatedCajaRoute
+  '/clientes': typeof AuthenticatedClientesRoute
+  '/configuracion': typeof AuthenticatedConfiguracionRoute
+  '/entradas': typeof AuthenticatedEntradasRoute
+  '/gastos': typeof AuthenticatedGastosRoute
+  '/inventario': typeof AuthenticatedInventarioRoute
+  '/pedidos': typeof AuthenticatedPedidosRoute
+  '/proveedores': typeof AuthenticatedProveedoresRoute
+  '/reportes': typeof AuthenticatedReportesRoute
+  '/ventas': typeof AuthenticatedVentasRoute
+  '/': typeof AuthenticatedIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/caja': typeof CajaRoute
-  '/clientes': typeof ClientesRoute
-  '/configuracion': typeof ConfiguracionRoute
-  '/entradas': typeof EntradasRoute
-  '/gastos': typeof GastosRoute
-  '/inventario': typeof InventarioRoute
-  '/pedidos': typeof PedidosRoute
-  '/proveedores': typeof ProveedoresRoute
-  '/reportes': typeof ReportesRoute
-  '/ventas': typeof VentasRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/auth': typeof AuthRoute
+  '/_authenticated/caja': typeof AuthenticatedCajaRoute
+  '/_authenticated/clientes': typeof AuthenticatedClientesRoute
+  '/_authenticated/configuracion': typeof AuthenticatedConfiguracionRoute
+  '/_authenticated/entradas': typeof AuthenticatedEntradasRoute
+  '/_authenticated/gastos': typeof AuthenticatedGastosRoute
+  '/_authenticated/inventario': typeof AuthenticatedInventarioRoute
+  '/_authenticated/pedidos': typeof AuthenticatedPedidosRoute
+  '/_authenticated/proveedores': typeof AuthenticatedProveedoresRoute
+  '/_authenticated/reportes': typeof AuthenticatedReportesRoute
+  '/_authenticated/ventas': typeof AuthenticatedVentasRoute
+  '/_authenticated/': typeof AuthenticatedIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/auth'
     | '/caja'
     | '/clientes'
     | '/configuracion'
@@ -133,7 +151,7 @@ export interface FileRouteTypes {
     | '/ventas'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
+    | '/auth'
     | '/caja'
     | '/clientes'
     | '/configuracion'
@@ -144,129 +162,159 @@ export interface FileRouteTypes {
     | '/proveedores'
     | '/reportes'
     | '/ventas'
+    | '/'
   id:
     | '__root__'
-    | '/'
-    | '/caja'
-    | '/clientes'
-    | '/configuracion'
-    | '/entradas'
-    | '/gastos'
-    | '/inventario'
-    | '/pedidos'
-    | '/proveedores'
-    | '/reportes'
-    | '/ventas'
+    | '/_authenticated'
+    | '/auth'
+    | '/_authenticated/caja'
+    | '/_authenticated/clientes'
+    | '/_authenticated/configuracion'
+    | '/_authenticated/entradas'
+    | '/_authenticated/gastos'
+    | '/_authenticated/inventario'
+    | '/_authenticated/pedidos'
+    | '/_authenticated/proveedores'
+    | '/_authenticated/reportes'
+    | '/_authenticated/ventas'
+    | '/_authenticated/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  CajaRoute: typeof CajaRoute
-  ClientesRoute: typeof ClientesRoute
-  ConfiguracionRoute: typeof ConfiguracionRoute
-  EntradasRoute: typeof EntradasRoute
-  GastosRoute: typeof GastosRoute
-  InventarioRoute: typeof InventarioRoute
-  PedidosRoute: typeof PedidosRoute
-  ProveedoresRoute: typeof ProveedoresRoute
-  ReportesRoute: typeof ReportesRoute
-  VentasRoute: typeof VentasRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AuthRoute: typeof AuthRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/': {
+      id: '/_authenticated/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/caja': {
-      id: '/caja'
+    '/_authenticated/caja': {
+      id: '/_authenticated/caja'
       path: '/caja'
       fullPath: '/caja'
-      preLoaderRoute: typeof CajaRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedCajaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/clientes': {
-      id: '/clientes'
+    '/_authenticated/clientes': {
+      id: '/_authenticated/clientes'
       path: '/clientes'
       fullPath: '/clientes'
-      preLoaderRoute: typeof ClientesRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedClientesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/configuracion': {
-      id: '/configuracion'
+    '/_authenticated/configuracion': {
+      id: '/_authenticated/configuracion'
       path: '/configuracion'
       fullPath: '/configuracion'
-      preLoaderRoute: typeof ConfiguracionRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedConfiguracionRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/entradas': {
-      id: '/entradas'
+    '/_authenticated/entradas': {
+      id: '/_authenticated/entradas'
       path: '/entradas'
       fullPath: '/entradas'
-      preLoaderRoute: typeof EntradasRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedEntradasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/gastos': {
-      id: '/gastos'
+    '/_authenticated/gastos': {
+      id: '/_authenticated/gastos'
       path: '/gastos'
       fullPath: '/gastos'
-      preLoaderRoute: typeof GastosRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedGastosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/inventario': {
-      id: '/inventario'
+    '/_authenticated/inventario': {
+      id: '/_authenticated/inventario'
       path: '/inventario'
       fullPath: '/inventario'
-      preLoaderRoute: typeof InventarioRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedInventarioRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/pedidos': {
-      id: '/pedidos'
+    '/_authenticated/pedidos': {
+      id: '/_authenticated/pedidos'
       path: '/pedidos'
       fullPath: '/pedidos'
-      preLoaderRoute: typeof PedidosRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedPedidosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/proveedores': {
-      id: '/proveedores'
+    '/_authenticated/proveedores': {
+      id: '/_authenticated/proveedores'
       path: '/proveedores'
       fullPath: '/proveedores'
-      preLoaderRoute: typeof ProveedoresRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedProveedoresRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/reportes': {
-      id: '/reportes'
+    '/_authenticated/reportes': {
+      id: '/_authenticated/reportes'
       path: '/reportes'
       fullPath: '/reportes'
-      preLoaderRoute: typeof ReportesRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedReportesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/ventas': {
-      id: '/ventas'
+    '/_authenticated/ventas': {
+      id: '/_authenticated/ventas'
       path: '/ventas'
       fullPath: '/ventas'
-      preLoaderRoute: typeof VentasRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedVentasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedCajaRoute: typeof AuthenticatedCajaRoute
+  AuthenticatedClientesRoute: typeof AuthenticatedClientesRoute
+  AuthenticatedConfiguracionRoute: typeof AuthenticatedConfiguracionRoute
+  AuthenticatedEntradasRoute: typeof AuthenticatedEntradasRoute
+  AuthenticatedGastosRoute: typeof AuthenticatedGastosRoute
+  AuthenticatedInventarioRoute: typeof AuthenticatedInventarioRoute
+  AuthenticatedPedidosRoute: typeof AuthenticatedPedidosRoute
+  AuthenticatedProveedoresRoute: typeof AuthenticatedProveedoresRoute
+  AuthenticatedReportesRoute: typeof AuthenticatedReportesRoute
+  AuthenticatedVentasRoute: typeof AuthenticatedVentasRoute
+  AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedCajaRoute: AuthenticatedCajaRoute,
+  AuthenticatedClientesRoute: AuthenticatedClientesRoute,
+  AuthenticatedConfiguracionRoute: AuthenticatedConfiguracionRoute,
+  AuthenticatedEntradasRoute: AuthenticatedEntradasRoute,
+  AuthenticatedGastosRoute: AuthenticatedGastosRoute,
+  AuthenticatedInventarioRoute: AuthenticatedInventarioRoute,
+  AuthenticatedPedidosRoute: AuthenticatedPedidosRoute,
+  AuthenticatedProveedoresRoute: AuthenticatedProveedoresRoute,
+  AuthenticatedReportesRoute: AuthenticatedReportesRoute,
+  AuthenticatedVentasRoute: AuthenticatedVentasRoute,
+  AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  CajaRoute: CajaRoute,
-  ClientesRoute: ClientesRoute,
-  ConfiguracionRoute: ConfiguracionRoute,
-  EntradasRoute: EntradasRoute,
-  GastosRoute: GastosRoute,
-  InventarioRoute: InventarioRoute,
-  PedidosRoute: PedidosRoute,
-  ProveedoresRoute: ProveedoresRoute,
-  ReportesRoute: ReportesRoute,
-  VentasRoute: VentasRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AuthRoute: AuthRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

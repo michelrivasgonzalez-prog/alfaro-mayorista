@@ -1,6 +1,5 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
-  ArrowLeftRight,
   BarChart3,
   Boxes,
   ChevronRight,
@@ -18,9 +17,10 @@ import {
   Users,
   WalletCards,
   Warehouse,
-  X,
+  LogOut,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,9 +47,9 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { Toaster } from "@/components/ui/sonner";
 import { LoadingScreen } from "@/components/common";
 import { useBusiness } from "@/lib/store";
+import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
 type AppPath =
@@ -170,12 +170,42 @@ function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border p-3">
-        <div className="flex items-center gap-2 text-xs text-sidebar-foreground/70 group-data-[collapsible=icon]:hidden">
-          <Coins className="h-4 w-4" />
-          <span>CUP y USD por separado</span>
-        </div>
+        <AccountFooter />
       </SidebarFooter>
     </Sidebar>
+  );
+}
+
+function AccountFooter() {
+  const { currentUser } = useBusiness();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+
+  async function signOut() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await supabase.auth.signOut();
+    await navigate({ to: "/auth", replace: true });
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <Coins className="h-4 w-4 shrink-0 text-sidebar-foreground/70" />
+      <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
+        <p className="truncate text-xs font-medium">{currentUser}</p>
+        <p className="text-[11px] text-sidebar-foreground/60">Datos privados en la nube</p>
+      </div>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        onClick={() => void signOut()}
+        className="shrink-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+        aria-label="Cerrar sesión"
+        title="Cerrar sesión"
+      >
+        <LogOut />
+      </Button>
+    </div>
   );
 }
 
@@ -286,33 +316,6 @@ function GlobalSearch() {
   );
 }
 
-function DemoNotice() {
-  const { state, actions } = useBusiness();
-  if (state.mode !== "demo") return null;
-  return (
-    <div className="border-b bg-warning px-4 py-2 text-warning-foreground">
-      <div className="mx-auto flex max-w-[1600px] flex-col gap-2 text-xs sm:flex-row sm:items-center sm:justify-between">
-        <p>
-          <strong>Datos de demostración.</strong> Son ficticios y están separados de tus datos reales.
-        </p>
-        <Button
-          size="xs"
-          variant="outline"
-          className="w-fit border-warning-foreground/30 bg-transparent text-warning-foreground hover:bg-warning-foreground/10"
-          onClick={() => {
-            if (window.confirm("Se eliminarán los datos demo de este dispositivo. ¿Empezar vacío?")) {
-              actions.startReal();
-              toast.success("Listo: ahora trabajas con datos reales y un estado vacío.");
-            }
-          }}
-        >
-          Empezar con datos reales
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 function QuickActions() {
   return (
     <div className="hidden items-center gap-2 lg:flex">
@@ -369,7 +372,7 @@ function MobileNavigation() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { hydrated } = useBusiness();
+  const { hydrated, persistenceError, syncing } = useBusiness();
   if (!hydrated) return <LoadingScreen />;
   return (
     <SidebarProvider>
@@ -385,14 +388,22 @@ export function AppShell({ children }: { children: ReactNode }) {
               <QuickActions />
             </div>
           </header>
-          <DemoNotice />
+          {persistenceError ? (
+            <div className="border-b bg-destructive px-4 py-2 text-center text-xs text-destructive-foreground">
+              {persistenceError}
+            </div>
+          ) : null}
+          {syncing ? (
+            <div className="border-b bg-secondary px-4 py-1 text-center text-[11px] text-secondary-foreground">
+              Guardando en Lovable Cloud…
+            </div>
+          ) : null}
           <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 pb-24 sm:p-6 sm:pb-24 md:pb-8">
             {children}
           </main>
         </div>
       </div>
       <MobileNavigation />
-      <Toaster richColors position="top-center" />
     </SidebarProvider>
   );
 }

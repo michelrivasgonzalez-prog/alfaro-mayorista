@@ -24,7 +24,7 @@ import {
 import { formatCUP, formatDateTime, formatMoney, formatNumber, isToday } from "@/lib/format";
 import { useBusiness } from "@/lib/store";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
     meta: [
       { title: "Panel · AlFaro Mayorista" },

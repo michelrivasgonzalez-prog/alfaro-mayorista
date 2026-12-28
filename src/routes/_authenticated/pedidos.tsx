@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PendingModule } from "@/components/pending-module";
 
 interface OrderSearch { nuevo?: boolean }
-export const Route = createFileRoute("/pedidos")({
+export const Route = createFileRoute("/_authenticated/pedidos")({
   validateSearch: (search): OrderSearch => search["nuevo"] === true || search["nuevo"] === "1" ? { nuevo: true } : {},
   head: () => ({ meta: [
     { title: "Pedidos · AlFaro Mayorista" },

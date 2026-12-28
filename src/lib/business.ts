@@ -862,3 +862,87 @@ export function getOrderRemaining(order: Order, productId: string): number {
   const line = order.lines.find((item) => item.productId === productId);
   return line ? round2(line.quantity - line.deliveredQuantity) : 0;
 }
+
+export function registerSupplierAdvance(
+  state: AppState,
+  input: {
+    supplierId: string;
+    currency: Currency;
+    amount: number;
+    boxId: string;
+    date: string;
+    notes: string;
+    createdBy: string;
+  },
+): AppState {
+  const supplier = state.suppliers.find((item) => item.id === input.supplierId);
+  if (!supplier) throw new Error("Selecciona un proveedor.");
+  if (input.amount <= 0) throw new Error("El anticipo debe ser mayor que cero.");
+  requiredBox(state, input.boxId);
+  const exchangeRate = rateFor(state, input.currency);
+  const next = clone(state);
+  const paymentId = makeId("pagsup");
+  const payment: SupplierPayment = {
+    id: paymentId,
+    supplierId: supplier.id,
+    date: input.date,
+    currency: input.currency,
+    amount: round2(input.amount),
+    boxId: input.boxId,
+    allocations: [],
+    notes: input.notes.trim() || "Anticipo sin asignar a una entrega.",
+    createdBy: input.createdBy || LOCAL_USER,
+    createdAt: nowISO(),
+  };
+  next.supplierPayments.push(payment);
+  next.cashMovements.push(
+    newMovement({
+      boxId: input.boxId,
+      date: input.date,
+      currency: input.currency,
+      exchangeRate,
+      type: "pago_proveedor",
+      direction: "salida",
+      amount: payment.amount,
+      description: `Anticipo a ${supplier.name}`,
+      originType: "proveedor",
+      originId: paymentId,
+      createdBy: input.createdBy || LOCAL_USER,
+    }),
+  );
+  return next;
+}
+
+export function allocateSupplierAdvance(
+  state: AppState,
+  input: { paymentId: string; entryId: string; amount: number },
+): AppState {
+  const next = clone(state);
+  const payment = next.supplierPayments.find((item) => item.id === input.paymentId);
+  const entry = next.entries.find((item) => item.id === input.entryId);
+  if (!payment || !entry || payment.supplierId !== entry.supplierId) {
+    throw new Error("El anticipo y la entrada no pertenecen al mismo proveedor.");
+  }
+  if (payment.currency !== entry.currency) {
+    throw new Error("El anticipo y la entrada deben usar la misma moneda.");
+  }
+  const allocated = payment.allocations.reduce((sum, item) => sum + item.amount, 0);
+  const available = round2(payment.amount - allocated);
+  const amount = round2(input.amount);
+  if (amount <= 0 || amount > available || amount > entry.balance) {
+    throw new Error("El importe supera el anticipo disponible o el saldo de la entrada.");
+  }
+  payment.allocations.push({ documentId: entry.id, amount });
+  entry.paidAmount = round2(entry.paidAmount + amount);
+  entry.balance = round2(entry.balance - amount);
+  return next;
+}
+
+export function getUnallocatedSupplierAdvance(
+  state: AppState,
+  payment: SupplierPayment,
+): number {
+  return round2(
+    payment.amount - payment.allocations.reduce((sum, allocation) => sum + allocation.amount, 0),
+  );
+}

@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +20,7 @@ interface InventorySearch {
   categoria?: string;
 }
 
-export const Route = createFileRoute("/inventario")({
+export const Route = createFileRoute("/_authenticated/inventario")({
   validateSearch: (search): InventorySearch => {
     const result: InventorySearch = {};
     if (typeof search["q"] === "string" && search["q"]) result.q = search["q"];
@@ -45,7 +45,7 @@ export const Route = createFileRoute("/inventario")({
 function InventoryPage() {
   const { state } = useBusiness();
   const search = Route.useSearch();
-  const navigate = useNavigate({ from: "/inventario" });
+  const navigate = Route.useNavigate();
   const categories = [...new Set(state.products.map((product) => product.category))].sort();
   const query = (search.q ?? "").toLowerCase();
   const products = state.products.filter((product) => {
@@ -58,6 +58,7 @@ function InventoryPage() {
 
   function updateQuery(value: string) {
     void navigate({
+      to: ".",
       replace: true,
       search: (previous) => {
         const next = { ...previous };
@@ -70,6 +71,7 @@ function InventoryPage() {
 
   function updateCategory(value: string) {
     void navigate({
+      to: ".",
       replace: true,
       search: (previous) => {
         const next = { ...previous };

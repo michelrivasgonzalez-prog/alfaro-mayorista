@@ -14,13 +14,71 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      business_states: {
+        Row: {
+          data: NonNullable<Json>
+          updated_at: string
+          user_id: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          data: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+          version?: number
+        }
+        Update: {
+          data?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      operation_logs: {
+        Row: {
+          created_at: string
+          entity_id: string | null
+          id: string
+          operation: string
+          reason: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          entity_id?: string | null
+          id?: string
+          operation: string
+          reason?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          entity_id?: string | null
+          id?: string
+          operation?: string
+          reason?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      save_business_state: {
+        Args: {
+          p_data: Json
+          p_entity_id?: string
+          p_expected_version?: number
+          p_operation: string
+          p_reason?: string
+        }
+        Returns: number
+      }
     }
     Enums: {
       [_ in never]: never
