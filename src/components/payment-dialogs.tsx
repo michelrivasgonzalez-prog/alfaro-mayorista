@@ -107,10 +107,10 @@ export function ClientPaymentDialog({ clientId, children }: { clientId: string; 
   );
 }
 
-export function SupplierPaymentDialog({ supplierId, children }: { supplierId: string; children: ReactNode }) {
+export function SupplierPaymentDialog({ supplierId, fixedEntryId, children }: { supplierId: string; fixedEntryId?: string; children: ReactNode }) {
   const { state, actions, currentUser } = useBusiness();
   const [open, setOpen] = useState(false);
-  const [entryId, setEntryId] = useState("");
+  const [entryId, setEntryId] = useState(fixedEntryId ?? "");
   const [currency, setCurrency] = useState<Currency>("CUP");
   const [amount, setAmount] = useState("");
   const [notes, setNotes] = useState("");
@@ -147,7 +147,7 @@ export function SupplierPaymentDialog({ supplierId, children }: { supplierId: st
       }
       toast.success("Pago registrado y descontado de caja.");
       setOpen(false);
-      setEntryId("");
+      setEntryId(fixedEntryId ?? "");
       setAmount("");
       setNotes("");
     } catch (error) {
@@ -166,7 +166,9 @@ export function SupplierPaymentDialog({ supplierId, children }: { supplierId: st
           <DialogDescription>Puedes abonar a una entrega o registrar un anticipo sin asignar.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-2">
+          {fixedEntryId && entry ? (
+            <div className="rounded-lg bg-muted/60 p-3 text-sm">Entrada del {formatDate(entry.date)} · saldo <strong>{formatMoney(entry.balance, entry.currency)}</strong></div>
+          ) : <div className="space-y-2">
             <Label>Entrega o modalidad</Label>
             <Select value={entryId} onValueChange={(value) => {
               setEntryId(value);
@@ -186,7 +188,7 @@ export function SupplierPaymentDialog({ supplierId, children }: { supplierId: st
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </div>}
           {entryId === "anticipo" ? (
             <div className="space-y-2">
               <Label>Moneda del anticipo</Label>

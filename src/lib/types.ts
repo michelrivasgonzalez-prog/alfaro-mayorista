@@ -45,6 +45,10 @@ export interface Client {
 
 export interface EntryLine {
   productId: string;
+  presentation: string;
+  baseUnit: string;
+  unitsPerPresentation: number;
+  baseQuantity: number;
   quantity: number;
   unitCost: number;
   unitCostCUP: number;
@@ -55,6 +59,7 @@ export interface GoodsEntry {
   id: string;
   supplierId: string;
   date: string;
+  reference?: string;
   currency: Currency;
   exchangeRate: number;
   lines: EntryLine[];
@@ -62,9 +67,14 @@ export interface GoodsEntry {
   paidAmount: number;
   balance: number;
   notes: string;
-  status: "confirmada" | "anulada";
+  status: "borrador" | "confirmada" | "anulada";
   createdBy: string;
   createdAt: string;
+  confirmedAt?: string;
+  annulledAt?: string;
+  annulledBy?: string;
+  annulmentReason?: string;
+  annulledBalance?: number;
 }
 
 export interface SaleLine {

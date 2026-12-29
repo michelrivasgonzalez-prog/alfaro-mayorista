@@ -103,6 +103,14 @@ export interface ProductInput {
 
 export function addProduct(state: AppState, input: ProductInput): AppState {
   if (!input.name.trim()) throw new Error("Escribe el nombre del producto.");
+  const presentation = input.presentation.trim() || "unidad";
+  const duplicate = state.products.some(
+    (product) =>
+      product.active &&
+      product.name.trim().toLocaleLowerCase("es") === input.name.trim().toLocaleLowerCase("es") &&
+      product.presentation.trim().toLocaleLowerCase("es") === presentation.toLocaleLowerCase("es"),
+  );
+  if (duplicate) throw new Error("Ya existe ese producto con la misma presentación.");
   if (input.unitsPerPresentation <= 0) {
     throw new Error("La equivalencia base debe ser mayor que cero.");
   }
@@ -117,7 +125,7 @@ export function addProduct(state: AppState, input: ProductInput): AppState {
     id: makeId("prod"),
     name: input.name.trim(),
     category: input.category.trim() || "Sin categoría",
-    presentation: input.presentation.trim() || "unidad",
+    presentation,
     baseUnit: input.baseUnit.trim() || "unidad",
     unitsPerPresentation: input.unitsPerPresentation,
     allowFraction: input.allowFraction,
@@ -167,80 +175,167 @@ export function addClient(
   return next;
 }
 
-export interface EntryInput {
-  supplierId: string;
-  date: string;
-  currency: Currency;
-  paidAmount: number;
-  boxId: string;
-  notes: string;
-  createdBy: string;
-  lines: Array<{ productId: string; quantity: number; unitCost: number }>;
+export interface EntryLineInput {
+  productId: string;
+  quantity: number;
+  unitCost: number;
 }
 
-export function commitEntry(
+export interface EntryDraftInput {
+  supplierId: string;
+  date: string;
+  reference: string;
+  currency: Currency;
+  notes: string;
+  createdBy: string;
+  lines: EntryLineInput[];
+}
+
+export interface EntryConfirmationInput {
+  paidAmount: number;
+  boxId: string;
+  createdBy: string;
+}
+
+export interface EntryInput extends EntryDraftInput, EntryConfirmationInput {}
+
+interface PreparedEntry {
+  supplier: Supplier;
+  exchangeRate: number;
+  lines: GoodsEntry["lines"];
+  total: number;
+}
+
+function round6(value: number): number {
+  return Math.round((value + Number.EPSILON) * 1_000_000) / 1_000_000;
+}
+
+function prepareEntry(
   state: AppState,
-  input: EntryInput,
-): { state: AppState; id: string } {
+  input: EntryDraftInput,
+  confirming: boolean,
+): PreparedEntry {
   const supplier = state.suppliers.find((item) => item.id === input.supplierId);
   if (!supplier) throw new Error("Selecciona un proveedor.");
+  if (!input.date) throw new Error("Indica la fecha de la entrada.");
   if (!input.lines.length) throw new Error("Agrega al menos una línea de producto.");
-  requiredBox(state, input.boxId);
-  const exchangeRate = rateFor(state, input.currency);
-  const next = clone(state);
-  const entryId = makeId("ent");
+  const uniqueProducts = new Set(input.lines.map((line) => line.productId));
+  if (uniqueProducts.size !== input.lines.length) {
+    throw new Error("No repitas el mismo producto en varias líneas de la entrada.");
+  }
+  const exchangeRate = confirming
+    ? rateFor(state, input.currency)
+    : input.currency === "CUP"
+      ? 1
+      : state.currentRate;
   const lines = input.lines.map((line) => {
     const product = requiredProduct(state, line.productId);
+    if (!product.active) throw new Error(`${product.name} está inactivo.`);
     validateQuantity(product, line.quantity);
-    if (line.unitCost < 0) throw new Error("El costo no puede ser negativo.");
-    const unitCostCUP = round2(line.unitCost * exchangeRate);
-    const current = next.products.find((item) => item.id === product.id);
-    if (!current) throw new Error("El producto no existe.");
-    const oldValue = current.stockPresentations * current.averageCostCUP;
-    const newValue = line.quantity * unitCostCUP;
-    const newStock = current.stockPresentations + line.quantity;
-    current.averageCostCUP = newStock > 0 ? round2((oldValue + newValue) / newStock) : 0;
-    current.stockPresentations = newStock;
+    if (!Number.isFinite(line.unitCost) || line.unitCost <= 0) {
+      throw new Error("El costo unitario debe ser mayor que cero.");
+    }
     return {
       productId: product.id,
+      presentation: product.presentation,
+      baseUnit: product.baseUnit,
+      unitsPerPresentation: product.unitsPerPresentation,
+      baseQuantity: round6(line.quantity * product.unitsPerPresentation),
       quantity: line.quantity,
-      unitCost: line.unitCost,
-      unitCostCUP,
+      unitCost: round2(line.unitCost),
+      unitCostCUP: exchangeRate > 0 ? round2(line.unitCost * exchangeRate) : 0,
       total: round2(line.quantity * line.unitCost),
     };
   });
   const total = round2(lines.reduce((sum, line) => sum + line.total, 0));
   if (total <= 0) throw new Error("El total de la entrada debe ser mayor que cero.");
-  const paidAmount = round2(input.paidAmount);
-  if (paidAmount < 0 || paidAmount > total) {
-    throw new Error("El importe abonado debe estar entre cero y el total.");
+  return { supplier, exchangeRate, lines, total };
+}
+
+export function saveEntryDraft(
+  state: AppState,
+  input: EntryDraftInput,
+  entryId?: string,
+): { state: AppState; id: string } {
+  const prepared = prepareEntry(state, input, false);
+  const next = clone(state);
+  const existing = entryId
+    ? next.entries.find((item) => item.id === entryId)
+    : undefined;
+  if (entryId && !existing) throw new Error("La entrada no existe.");
+  if (existing && existing.status !== "borrador") {
+    throw new Error("Solo se puede editar una entrada en borrador.");
   }
-  const entry: GoodsEntry = {
-    id: entryId,
-    supplierId: supplier.id,
+  const id = existing?.id ?? makeId("ent");
+  const values = {
+    supplierId: prepared.supplier.id,
     date: input.date,
+    reference: input.reference.trim(),
     currency: input.currency,
-    exchangeRate,
-    lines,
-    total,
-    paidAmount,
-    balance: round2(total - paidAmount),
+    exchangeRate: prepared.exchangeRate,
+    lines: prepared.lines,
+    total: prepared.total,
     notes: input.notes.trim(),
-    status: "confirmada",
-    createdBy: input.createdBy || LOCAL_USER,
-    createdAt: nowISO(),
   };
-  next.entries.push(entry);
+  if (existing) {
+    Object.assign(existing, values);
+  } else {
+    next.entries.push({
+      id,
+      ...values,
+      paidAmount: 0,
+      balance: 0,
+      status: "borrador",
+      createdBy: input.createdBy || LOCAL_USER,
+      createdAt: nowISO(),
+    });
+  }
+  return { state: next, id };
+}
+
+function applyEntryConfirmation(
+  next: AppState,
+  entry: GoodsEntry,
+  input: EntryConfirmationInput,
+): void {
+  if (entry.status !== "borrador") {
+    throw new Error("La entrada ya fue confirmada o anulada; no se puede repetir la operación.");
+  }
+  const supplier = next.suppliers.find((item) => item.id === entry.supplierId);
+  if (!supplier) throw new Error("El proveedor de la entrada no existe.");
+  const exchangeRate = rateFor(next, entry.currency);
+  entry.exchangeRate = exchangeRate;
+  for (const line of entry.lines) {
+    const product = requiredProduct(next, line.productId);
+    validateQuantity(product, line.quantity);
+    line.unitCostCUP = round2(line.unitCost * exchangeRate);
+    const oldValue = product.stockPresentations * product.averageCostCUP;
+    const newValue = line.quantity * line.unitCostCUP;
+    const newStock = round6(product.stockPresentations + line.quantity);
+    product.averageCostCUP = newStock > 0 ? round6((oldValue + newValue) / newStock) : 0;
+    product.stockPresentations = newStock;
+  }
+  entry.total = round2(entry.lines.reduce((sum, line) => sum + line.total, 0));
+  const paidAmount = round2(input.paidAmount);
+  if (!Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount > entry.total) {
+    throw new Error("El importe pagado debe estar entre cero y el total.");
+  }
+  if (paidAmount > 0) requiredBox(next, input.boxId);
+  entry.paidAmount = paidAmount;
+  entry.balance = round2(entry.total - paidAmount);
+  entry.status = "confirmada";
+  entry.confirmedAt = nowISO();
   if (paidAmount > 0) {
+    const paymentId = makeId("pagsup");
     const payment: SupplierPayment = {
-      id: makeId("pagsup"),
+      id: paymentId,
       supplierId: supplier.id,
-      date: input.date,
-      currency: input.currency,
+      date: entry.date,
+      currency: entry.currency,
       amount: paidAmount,
       boxId: input.boxId,
-      allocations: [{ documentId: entryId, amount: paidAmount }],
-      notes: "Abono registrado al confirmar la entrada.",
+      allocations: [{ documentId: entry.id, amount: paidAmount }],
+      notes: "Pago registrado al confirmar la entrada.",
       createdBy: input.createdBy || LOCAL_USER,
       createdAt: nowISO(),
     };
@@ -248,20 +343,104 @@ export function commitEntry(
     next.cashMovements.push(
       newMovement({
         boxId: input.boxId,
-        date: input.date,
-        currency: input.currency,
+        date: entry.date,
+        currency: entry.currency,
         exchangeRate,
         type: "pago_proveedor",
         direction: "salida",
         amount: paidAmount,
-        description: `Abono a ${supplier.name} por entrada ${entryId.slice(-6)}`,
-        originType: "entrada",
-        originId: entryId,
+        description: `Pago a ${supplier.name} por entrada ${entry.reference || entry.id.slice(-6)}`,
+        originType: "proveedor",
+        originId: paymentId,
         createdBy: input.createdBy || LOCAL_USER,
       }),
     );
   }
+}
+
+export function commitEntry(
+  state: AppState,
+  input: EntryInput,
+): { state: AppState; id: string } {
+  const prepared = prepareEntry(state, input, true);
+  const next = clone(state);
+  const entryId = makeId("ent");
+  const entry: GoodsEntry = {
+    id: entryId,
+    supplierId: prepared.supplier.id,
+    date: input.date,
+    reference: input.reference.trim(),
+    currency: input.currency,
+    exchangeRate: prepared.exchangeRate,
+    lines: prepared.lines,
+    total: prepared.total,
+    paidAmount: 0,
+    balance: 0,
+    notes: input.notes.trim(),
+    status: "borrador",
+    createdBy: input.createdBy || LOCAL_USER,
+    createdAt: nowISO(),
+  };
+  next.entries.push(entry);
+  applyEntryConfirmation(next, entry, input);
   return { state: next, id: entryId };
+}
+
+export function confirmEntry(
+  state: AppState,
+  entryId: string,
+  confirmation: EntryConfirmationInput,
+  draft?: EntryDraftInput,
+): { state: AppState; id: string } {
+  const original = state.entries.find((item) => item.id === entryId);
+  if (!original) throw new Error("La entrada no existe.");
+  if (original.status !== "borrador") {
+    throw new Error("La entrada ya fue confirmada o anulada; no se puede repetir la operación.");
+  }
+  const next = draft ? saveEntryDraft(state, draft, entryId).state : clone(state);
+  const entry = next.entries.find((item) => item.id === entryId);
+  if (!entry) throw new Error("La entrada no existe.");
+  applyEntryConfirmation(next, entry, confirmation);
+  return { state: next, id: entryId };
+}
+
+export function annulEntry(
+  state: AppState,
+  entryId: string,
+  reason: string,
+  createdBy: string,
+): AppState {
+  const original = state.entries.find((item) => item.id === entryId);
+  if (!original) throw new Error("La entrada no existe.");
+  if (original.status !== "confirmada") {
+    throw new Error("Solo se puede anular una entrada confirmada.");
+  }
+  if (!reason.trim()) throw new Error("Escribe el motivo de la anulación.");
+  const next = clone(state);
+  const entry = next.entries.find((item) => item.id === entryId);
+  if (!entry) throw new Error("La entrada no existe.");
+  for (const line of entry.lines) {
+    const product = requiredProduct(next, line.productId);
+    const remaining = round6(product.stockPresentations - line.quantity);
+    if (remaining < 0) {
+      throw new Error(
+        `No se puede anular: ${product.name} ya no tiene suficientes existencias para revertir la entrada.`,
+      );
+    }
+    const oldValue = product.stockPresentations * product.averageCostCUP;
+    const reversedValue = line.quantity * line.unitCostCUP;
+    product.averageCostCUP = remaining > 0
+      ? Math.max(0, round6((oldValue - reversedValue) / remaining))
+      : 0;
+    product.stockPresentations = remaining;
+  }
+  entry.annulledBalance = entry.balance;
+  entry.balance = 0;
+  entry.status = "anulada";
+  entry.annulledAt = nowISO();
+  entry.annulledBy = createdBy || LOCAL_USER;
+  entry.annulmentReason = reason.trim();
+  return next;
 }
 
 export interface SaleInput {
@@ -926,8 +1105,10 @@ export function allocateSupplierAdvance(
   if (payment.currency !== entry.currency) {
     throw new Error("El anticipo y la entrada deben usar la misma moneda.");
   }
-  const allocated = payment.allocations.reduce((sum, item) => sum + item.amount, 0);
-  const available = round2(payment.amount - allocated);
+  if (entry.status !== "confirmada") {
+    throw new Error("Solo se puede asignar un anticipo a una entrada confirmada.");
+  }
+  const available = getUnallocatedSupplierAdvance(next, payment);
   const amount = round2(input.amount);
   if (amount <= 0 || amount > available || amount > entry.balance) {
     throw new Error("El importe supera el anticipo disponible o el saldo de la entrada.");
@@ -942,7 +1123,11 @@ export function getUnallocatedSupplierAdvance(
   state: AppState,
   payment: SupplierPayment,
 ): number {
+  const allocated = payment.allocations.reduce((sum, allocation) => {
+    const entry = state.entries.find((item) => item.id === allocation.documentId);
+    return entry?.status === "anulada" ? sum : sum + allocation.amount;
+  }, 0);
   return round2(
-    payment.amount - payment.allocations.reduce((sum, allocation) => sum + allocation.amount, 0),
+    payment.amount - allocated,
   );
 }

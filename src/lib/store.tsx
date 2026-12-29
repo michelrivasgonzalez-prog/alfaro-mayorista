@@ -13,9 +13,11 @@ import {
   addProduct,
   addSupplier,
   allocateSupplierAdvance,
+  annulEntry,
   commitEntry,
   commitOrder,
   commitSale,
+  confirmEntry,
   deliverOrder,
   recordCashCount,
   registerClientPayment,
@@ -23,8 +25,11 @@ import {
   registerManualCashMovement,
   registerSupplierPayment,
   registerSupplierAdvance,
+  saveEntryDraft,
   updateExchangeRate,
   updateOrderStatus,
+  type EntryConfirmationInput,
+  type EntryDraftInput,
   type EntryInput,
   type OrderInput,
   type ProductInput,
@@ -47,6 +52,13 @@ interface BusinessActions {
   addSupplier: (input: Pick<Supplier, "name" | "phone" | "notes">) => Promise<void>;
   addClient: (input: Pick<Client, "name" | "type" | "phone" | "notes">) => Promise<void>;
   createEntry: (input: EntryInput) => Promise<string>;
+  saveEntryDraft: (input: EntryDraftInput, entryId?: string) => Promise<string>;
+  confirmEntry: (
+    entryId: string,
+    confirmation: EntryConfirmationInput,
+    draft?: EntryDraftInput,
+  ) => Promise<string>;
+  annulEntry: (entryId: string, reason: string, createdBy: string) => Promise<void>;
   createSale: (input: SaleInput) => Promise<string>;
   createOrder: (input: OrderInput) => Promise<string>;
   deliverOrder: (input: {
@@ -262,6 +274,20 @@ export function BusinessProvider({
       const result = commitEntry(stateRef.current, input);
       await persist(result.state, "entrada_confirmada", result.id);
       return result.id;
+    },
+    saveEntryDraft: async (input, entryId) => {
+      const result = saveEntryDraft(stateRef.current, input, entryId);
+      await persist(result.state, "entrada_borrador_guardado", result.id);
+      return result.id;
+    },
+    confirmEntry: async (entryId, confirmation, draft) => {
+      const result = confirmEntry(stateRef.current, entryId, confirmation, draft);
+      await persist(result.state, "entrada_confirmada", result.id);
+      return result.id;
+    },
+    annulEntry: async (entryId, reason, createdBy) => {
+      const next = annulEntry(stateRef.current, entryId, reason, createdBy);
+      await persist(next, "entrada_anulada", entryId, reason);
     },
     createSale: async (input) => {
       const result = commitSale(stateRef.current, input);
