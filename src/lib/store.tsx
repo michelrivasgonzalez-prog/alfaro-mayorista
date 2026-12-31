@@ -46,6 +46,7 @@ import type {
 } from "./types";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
+import { canImportInto, parseSharedState, validateImport } from "./shared-state";
 
 interface BusinessActions {
   addProduct: (input: ProductInput) => Promise<void>;
@@ -140,6 +141,13 @@ interface BusinessContextValue {
   persistenceError: string | null;
   actions: BusinessActions;
   currentUser: string;
+  currentUserId: string;
+  ready: boolean;
+  connected: boolean;
+  refresh: () => Promise<void>;
+  retryPending: () => Promise<void>;
+  hasPending: boolean;
+  importState: (value: unknown) => Promise<void>;
 }
 
 const BusinessContext = createContext<BusinessContextValue | null>(null);
@@ -157,105 +165,152 @@ export function BusinessProvider({
   const [hydrated, setHydrated] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const [displayName, setDisplayName] = useState('');
+  const [hasPending, setHasPending] = useState(false);
   const stateRef = useRef(state);
   const revisionRef = useRef(0);
   const userIdRef = useRef<string | null>(null);
+  const readyRef = useRef(false);
+  const busyRef = useRef(false);
+  const loadingRef = useRef(false);
+  const generation = useRef(0);
+  type Pending = { next: AppState; operation: string; requestId: string; expectedVersion: number; entityId: string | null; reason: string | null };
+  const pendingRef = useRef<Pending | null>(null);
 
   function replace(next: AppState): void {
     stateRef.current = next;
     setState(next);
   }
 
+  async function refresh(): Promise<void> {
+    if (!userIdRef.current || busyRef.current || loadingRef.current) return;
+    loadingRef.current = true;
+    const ticket = generation.current;
+    try {
+      const { data, error } = await supabase.rpc('read_shared_business');
+      if (ticket !== generation.current) return;
+      if (error) throw new Error(error.code === '42501' ? 'Esta cuenta no tiene acceso administrativo a AlFaro. Usa uno de los dos correos autorizados y confirma tu correo.' : 'No se pudieron cargar los datos. Comprueba la conexión y pulsa Actualizar.');
+      const result = parseSharedState(data);
+      revisionRef.current = result.version;
+      replace(result.state);
+      readyRef.current = true;
+      setReady(true);
+      if (!pendingRef.current) setPersistenceError(null);
+    } catch (error) {
+      if (ticket === generation.current) setPersistenceError(error instanceof Error ? error.message : 'No se pudieron cargar los datos.');
+    } finally {
+      if (ticket === generation.current) { loadingRef.current = false; setHydrated(true); }
+    }
+  }
+
   useEffect(() => {
-    let cancelled = false;
-    const userId = user?.id ?? null;
-    userIdRef.current = userId;
-    revisionRef.current = 0;
+    generation.current += 1;
+    userIdRef.current = user?.id ?? null;
+    readyRef.current = false;
+    loadingRef.current = false;
+    busyRef.current = false;
+    pendingRef.current = null;
+    setHasPending(false);
+    setReady(false);
+    setConnected(false);
     setPersistenceError(null);
-
-    if (!authReady) {
-      setHydrated(false);
-      return () => {
-        cancelled = true;
-      };
-    }
-    if (!userId) {
-      replace(createEmptyState());
-      setHydrated(true);
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    setHydrated(false);
-    async function load() {
-      const { data, error } = await supabase
-        .from("business_states")
-        .select("data,version")
-        .maybeSingle();
-      if (cancelled) return;
-      if (error) {
-        setPersistenceError("No se pudieron cargar tus datos de Lovable Cloud.");
-        setHydrated(true);
-        return;
-      }
-      if (data) {
-        revisionRef.current = data.version;
-        replace(data.data as unknown as AppState);
-        setHydrated(true);
-        return;
-      }
-      const initial = createEmptyState();
-      const { data: version, error: saveError } = await supabase.rpc("save_business_state", {
-        p_data: initial as unknown as Json,
-        p_operation: "inicializar",
-        p_expected_version: 0,
+    replace(createEmptyState());
+    setHydrated(!user && authReady);
+    if (!authReady || !user) return;
+    const ticket = generation.current;
+    void refresh();
+    void supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle().then(({ data }) => {
+      if (ticket === generation.current) setDisplayName(data?.display_name ?? user.email ?? 'Administrador');
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let subscribed = false;
+    const invalidate = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void refresh(), 200);
+    };
+    const channel = supabase.channel('alfaro-business', { config: { private: true } })
+      .on('broadcast', { event: 'changed' }, invalidate)
+      .subscribe((status) => {
+        if (ticket !== generation.current) return;
+        setConnected(status === 'SUBSCRIBED');
+        if (status === 'SUBSCRIBED') { if (subscribed || !readyRef.current) invalidate(); subscribed = true; }
       });
-      if (cancelled) return;
-      if (saveError) {
-        setPersistenceError("No se pudo inicializar tu espacio de trabajo.");
-      } else {
-        revisionRef.current = version;
-        replace(initial);
-      }
-      setHydrated(true);
-    }
-    void load();
+    const online = () => { void refresh(); };
+    const offline = () => { setConnected(false); setPersistenceError('Sin conexión. No se guardarán operaciones hasta recuperar la conexión.'); };
+    const focus = () => { if (!document.hidden) void refresh(); };
+    window.addEventListener('online', online);
+    window.addEventListener('offline', offline);
+    document.addEventListener('visibilitychange', focus);
     return () => {
-      cancelled = true;
+      generation.current += 1;
+      if (timer) clearTimeout(timer);
+      void supabase.removeChannel(channel);
+      window.removeEventListener('online', online);
+      window.removeEventListener('offline', offline);
+      document.removeEventListener('visibilitychange', focus);
     };
   }, [authReady, user?.id]);
 
-  async function persist(
-    next: AppState,
-    operation: string,
-    entityId: string | null = null,
-    reason: string | null = null,
-  ): Promise<void> {
-    if (!userIdRef.current) throw new Error("Debes iniciar sesión para guardar.");
-    setSyncing(true);
-    setPersistenceError(null);
-    try {
-      const args: {
-        p_data: Json;
-        p_operation: string;
-        p_expected_version: number;
-        p_entity_id?: string;
-        p_reason?: string;
-      } = {
-        p_data: next as unknown as Json,
-        p_operation: operation,
-        p_expected_version: revisionRef.current,
-      };
-      if (entityId !== null) args.p_entity_id = entityId;
-      if (reason !== null) args.p_reason = reason;
-      const { data, error } = await supabase.rpc("save_business_state", args);
-      if (error) throw new Error("No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
-      revisionRef.current = data;
-      replace(next);
-    } finally {
-      setSyncing(false);
+  async function sendPending(pending: Pending): Promise<void> {
+    const ticket = generation.current;
+    const args = {
+      p_data: pending.next as unknown as Json,
+      p_operation: pending.operation,
+      p_request_id: pending.requestId,
+      p_expected_version: pending.expectedVersion,
+      ...(pending.entityId !== null ? { p_entity_id: pending.entityId } : {}),
+      ...(pending.reason !== null ? { p_reason: pending.reason } : {}),
+    };
+    const { data, error } = await supabase.rpc('save_shared_business', args);
+    if (ticket !== generation.current) throw new Error('La sesión cambió; vuelve a entrar.');
+    if (error) {
+      if (error.code === '40001') {
+        pendingRef.current = null;
+        setHasPending(false);
+        throw new Error('Otra sesión cambió los datos. Pulsa Actualizar, revisa los importes y vuelve a confirmar.');
+      }
+      throw new Error('No se confirmó el guardado. Pulsa Reintentar guardado para comprobar la misma operación sin duplicarla.');
     }
+    revisionRef.current = data;
+    replace(pending.next);
+    pendingRef.current = null;
+    setHasPending(false);
+    setPersistenceError(null);
+  }
+
+  async function retryPending(): Promise<void> {
+    const pending = pendingRef.current;
+    if (!pending || busyRef.current) return;
+    busyRef.current = true;
+    setSyncing(true);
+    try { await sendPending(pending); }
+    catch (error) { setPersistenceError(error instanceof Error ? error.message : 'No se pudo guardar.'); throw error; }
+    finally { busyRef.current = false; setSyncing(false); }
+    await refresh();
+  }
+
+  async function persist(next: AppState, operation: string, entityId: string | null = null, reason: string | null = null): Promise<void> {
+    if (!userIdRef.current || !readyRef.current) throw new Error('Carga los datos administrativos antes de guardar.');
+    if (busyRef.current || loadingRef.current) throw new Error('Espera a que termine la operación actual.');
+    if (pendingRef.current) throw new Error('Hay un guardado pendiente. Usa Reintentar guardado antes de crear otra operación.');
+    if (!navigator.onLine) throw new Error('No hay conexión. Conserva el formulario abierto y vuelve a intentarlo cuando regrese.');
+    busyRef.current = true;
+    setSyncing(true);
+    const pending: Pending = { next, operation, entityId, reason, requestId: crypto.randomUUID(), expectedVersion: revisionRef.current };
+    pendingRef.current = pending;
+    setHasPending(true);
+    try { await sendPending(pending); }
+    catch (error) { setPersistenceError(error instanceof Error ? error.message : 'No se pudo guardar.'); throw error; }
+    finally { busyRef.current = false; setSyncing(false); }
+    await refresh();
+  }
+
+  async function importState(value: unknown): Promise<void> {
+    const imported = validateImport(value);
+    if (!canImportInto(stateRef.current)) throw new Error('La base compartida ya tiene datos. No se combinarán automáticamente historiales: requiere revisión para evitar duplicados.');
+    await persist(imported, 'datos_heredados_importados');
   }
 
   async function update(
@@ -337,7 +392,9 @@ export function BusinessProvider({
         syncing,
         persistenceError,
         actions,
-        currentUser: user?.email ?? "Usuario",
+        currentUser: displayName || user?.email || "Usuario",
+        currentUserId: user?.id ?? "",
+        ready, connected, refresh, retryPending, hasPending, importState,
       }}
     >
       {children}
