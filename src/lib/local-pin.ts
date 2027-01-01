@@ -92,7 +92,6 @@ export function removeStoredLocalPin(userId: string): void {
   window.localStorage.removeItem(`${KEY_PREFIX}${userId}`);
 }
 
-
 const ATTEMPT_PREFIX = "alfaro.local-pin-attempts.v1.";
 
 export interface LocalPinAttemptState {
@@ -110,7 +109,9 @@ function readAttemptState(userId: string): LocalPinAttemptState {
       (value.failures ?? -1) < 0 ||
       !Number.isFinite(value.lockedUntil) ||
       (value.lockedUntil ?? -1) < 0
-    ) return { failures: 0, lockedUntil: 0 };
+    ) {
+      return { failures: 0, lockedUntil: 0 };
+    }
     return { failures: value.failures!, lockedUntil: value.lockedUntil! };
   } catch {
     return { failures: 0, lockedUntil: 0 };
@@ -126,7 +127,8 @@ export function recordLocalPinFailure(userId: string, now = Date.now()): LocalPi
   const current = readAttemptState(userId);
   if (current.lockedUntil > now) return current;
   const failures = current.failures + 1;
-  const duration = failures >= 15 ? 15 * 60_000 : failures >= 10 ? 5 * 60_000 : failures >= 5 ? 60_000 : 0;
+  const duration =
+    failures >= 15 ? 15 * 60_000 : failures >= 10 ? 5 * 60_000 : failures >= 5 ? 60_000 : 0;
   const next = { failures, lockedUntil: duration ? now + duration : 0 };
   try {
     window.localStorage.setItem(`${ATTEMPT_PREFIX}${userId}`, JSON.stringify(next));
