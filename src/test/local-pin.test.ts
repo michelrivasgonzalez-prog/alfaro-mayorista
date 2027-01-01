@@ -19,7 +19,6 @@ afterAll(() => vi.unstubAllGlobals());
 describe("PIN local de seis dígitos", () => {
   beforeEach(() => window.localStorage.clear());
 
-
   it("aplica bloqueo progresivo tras cinco intentos fallidos y lo conserva al recargar", () => {
     for (let attempt = 0; attempt < 4; attempt += 1) {
       recordLocalPinFailure("geuris-id", 1_000);
