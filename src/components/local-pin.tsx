@@ -137,7 +137,9 @@ function LocalPinUnlock({ userId }: { userId: string }) {
       } else {
         const remaining = getLocalPinLockoutMs(userId);
         if (remaining > 0) {
-          throw new Error(`Demasiados intentos. Vuelve a probar en ${Math.ceil(remaining / 1000)} segundos.`);
+          throw new Error(
+            `Demasiados intentos. Vuelve a probar en ${Math.ceil(remaining / 1000)} segundos.`,
+          );
         }
         try {
           await unlock(pin);
@@ -145,7 +147,9 @@ function LocalPinUnlock({ userId }: { userId: string }) {
         } catch (cause) {
           const attempt = recordLocalPinFailure(userId);
           if (attempt.lockedUntil > Date.now()) {
-            throw new Error(`PIN incorrecto. Bloqueo temporal de ${Math.ceil((attempt.lockedUntil - Date.now()) / 1000)} segundos.`);
+            throw new Error(
+              `PIN incorrecto. Bloqueo temporal de ${Math.ceil((attempt.lockedUntil - Date.now()) / 1000)} segundos.`,
+            );
           }
           throw cause;
         }
