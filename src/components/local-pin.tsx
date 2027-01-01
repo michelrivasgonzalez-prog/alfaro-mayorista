@@ -15,8 +15,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  clearLocalPinFailures,
   createLocalPinRecord,
+  getLocalPinLockoutMs,
   readLocalPin,
+  recordLocalPinFailure,
   removeStoredLocalPin,
   verifyLocalPin,
   writeLocalPin,
@@ -129,8 +132,24 @@ function LocalPinUnlock() {
     setPending(true);
     setError(null);
     try {
-      if (resetting) await resetPinWithPassword(password);
-      else await unlock(pin);
+      if (resetting) {
+        await resetPinWithPassword(password);
+      } else {
+        const remaining = getLocalPinLockoutMs(userId);
+        if (remaining > 0) {
+          throw new Error(`Demasiados intentos. Vuelve a probar en ${Math.ceil(remaining / 1000)} segundos.`);
+        }
+        try {
+          await unlock(pin);
+          clearLocalPinFailures(userId);
+        } catch (cause) {
+          const attempt = recordLocalPinFailure(userId);
+          if (attempt.lockedUntil > Date.now()) {
+            throw new Error(`PIN incorrecto. Bloqueo temporal de ${Math.ceil((attempt.lockedUntil - Date.now()) / 1000)} segundos.`);
+          }
+          throw cause;
+        }
+      }
     } catch (cause) {
       setError(getErrorMessage(cause));
     } finally {
