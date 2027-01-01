@@ -91,3 +91,55 @@ export function writeLocalPin(userId: string, record: LocalPinRecord): void {
 export function removeStoredLocalPin(userId: string): void {
   window.localStorage.removeItem(`${KEY_PREFIX}${userId}`);
 }
+
+
+const ATTEMPT_PREFIX = "alfaro.local-pin-attempts.v1.";
+
+export interface LocalPinAttemptState {
+  failures: number;
+  lockedUntil: number;
+}
+
+function readAttemptState(userId: string): LocalPinAttemptState {
+  try {
+    const raw = window.localStorage.getItem(`${ATTEMPT_PREFIX}${userId}`);
+    if (!raw) return { failures: 0, lockedUntil: 0 };
+    const value = JSON.parse(raw) as Partial<LocalPinAttemptState>;
+    if (
+      !Number.isSafeInteger(value.failures) ||
+      (value.failures ?? -1) < 0 ||
+      !Number.isFinite(value.lockedUntil) ||
+      (value.lockedUntil ?? -1) < 0
+    ) return { failures: 0, lockedUntil: 0 };
+    return { failures: value.failures!, lockedUntil: value.lockedUntil! };
+  } catch {
+    return { failures: 0, lockedUntil: 0 };
+  }
+}
+
+export function getLocalPinLockoutMs(userId: string, now = Date.now()): number {
+  return Math.max(0, readAttemptState(userId).lockedUntil - now);
+}
+
+/** Local deterrence only; Supabase authentication remains the actual security boundary. */
+export function recordLocalPinFailure(userId: string, now = Date.now()): LocalPinAttemptState {
+  const current = readAttemptState(userId);
+  if (current.lockedUntil > now) return current;
+  const failures = current.failures + 1;
+  const duration = failures >= 15 ? 15 * 60_000 : failures >= 10 ? 5 * 60_000 : failures >= 5 ? 60_000 : 0;
+  const next = { failures, lockedUntil: duration ? now + duration : 0 };
+  try {
+    window.localStorage.setItem(`${ATTEMPT_PREFIX}${userId}`, JSON.stringify(next));
+  } catch {
+    // A local PIN must never prevent the authenticated account from remaining usable.
+  }
+  return next;
+}
+
+export function clearLocalPinFailures(userId: string): void {
+  try {
+    window.localStorage.removeItem(`${ATTEMPT_PREFIX}${userId}`);
+  } catch {
+    // Best effort; the account password still protects access to the business.
+  }
+}
