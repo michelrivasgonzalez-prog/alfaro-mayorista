@@ -108,7 +108,7 @@ export function LocalPinProvider({ userId, children }: { userId: string; childre
   return (
     <LocalPinContext.Provider value={value}>
       {!checked ? <LoadingScreen /> : null}
-      {checked && locked ? <LocalPinUnlock /> : null}
+      {checked && locked ? <LocalPinUnlock userId={userId} /> : null}
       {checked && !locked ? children : null}
       {readError && checked && !locked ? (
         <p className="sr-only" role="alert">
@@ -119,7 +119,7 @@ export function LocalPinProvider({ userId, children }: { userId: string; childre
   );
 }
 
-function LocalPinUnlock() {
+function LocalPinUnlock({ userId }: { userId: string }) {
   const { unlock, resetPinWithPassword } = useLocalPin();
   const [pin, setPin] = useState("");
   const [password, setPassword] = useState("");
