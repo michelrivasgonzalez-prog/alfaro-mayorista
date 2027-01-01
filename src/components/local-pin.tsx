@@ -80,6 +80,7 @@ export function LocalPinProvider({ userId, children }: { userId: string; childre
           throw new Error("Escribe el PIN actual correcto para quitarlo.");
         }
         removeStoredLocalPin(userId);
+        clearLocalPinFailures(userId);
         setRecord(null);
         setLocked(false);
       },
@@ -98,6 +99,7 @@ export function LocalPinProvider({ userId, children }: { userId: string; childre
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw new Error("La contraseña no es correcta. El PIN local no se ha quitado.");
         removeStoredLocalPin(userId);
+        clearLocalPinFailures(userId);
         setRecord(null);
         setLocked(false);
       },
