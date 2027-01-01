@@ -1,10 +1,26 @@
 # AlFaro Mayorista — Fase 1
 
-- [x] Auditar código, datos y políticas existentes sin sustituir módulos.
-- [ ] Crear esquema relacional compartido, permisos y guardado atómico con versión e idempotencia.
-- [ ] Conectar los módulos existentes y recuperación/sincronización entre dispositivos.
-- [ ] Incorporar PIN local y migración segura sin borrar el origen.
-- [ ] Verificar reglas, permisos, concurrencia, navegador, tipos y lint.
-- [ ] Activar cuentas reales de Geuris y Yanitza: pendiente de sus correos.
+## Implementación presente en el código revisado
+
+- [x] Auditoría inicial del código y políticas del repositorio.
+- [x] Cliente y capa de persistencia compartida mediante RPC `read_shared_business` y `save_shared_business`.
+- [x] Control de versión optimista, identificador de solicitud e interfaz para reintentar guardados pendientes.
+- [x] Suscripción Realtime, refresco al recuperar conexión y al volver a la pestaña.
+- [x] PIN local de seis dígitos con PBKDF2-SHA256, sal aleatoria y recuperación mediante contraseña.
+- [x] Importación conservadora de JSON/copia local, con validación de estructura e IDs y sin mezclar historiales.
+- [x] Pantalla de configuración con estado de conexión, actualización, reintento e importación.
+
+## Validación y tareas aún pendientes
+
+- [ ] Confirmar que las migraciones y funciones RPC están aplicadas en el proyecto Supabase/Lovable de producción.
+- [ ] Verificar que el trigger de autenticación rechaza en servidor cualquier correo fuera de la lista autorizada.
+- [ ] Confirmar que ambos correos autorizados tienen rol administrativo idéntico y que no existen usuarios operativos adicionales.
+- [ ] Ejecutar pruebas, lint, TypeScript y build en CI.
+- [ ] Probar en navegador el registro, inicio/cierre de sesión, PIN, recuperación e importación.
+- [ ] Probar dos sesiones/dispositivos reales con cambios simultáneos, conflictos, desconexión y reconexión.
+- [ ] Revisar la política de bloqueo/rate limit del PIN local y añadirla si no existe.
+- [ ] Activar las cuentas reales de Geuris y Yanitza cuando se disponga de sus correos.
+
+## Fuera de Fase 1
 
 Caja, Ventas, Pedidos, incidencias, informes e impresión quedan fuera de esta entrega por decisión del usuario.
