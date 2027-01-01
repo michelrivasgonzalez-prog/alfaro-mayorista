@@ -1,11 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   addCashBox,
@@ -36,14 +29,7 @@ import {
   type SaleInput,
 } from "./business";
 import { createEmptyState } from "./demo-data";
-import type {
-  AppState,
-  CashMovementType,
-  Client,
-  Currency,
-  OrderStatus,
-  Supplier,
-} from "./types";
+import type { AppState, CashMovementType, Client, Currency, OrderStatus, Supplier } from "./types";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { canImportInto, parseSharedState, validateImport } from "./shared-state";
@@ -167,7 +153,7 @@ export function BusinessProvider({
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [connected, setConnected] = useState(false);
-  const [displayName, setDisplayName] = useState('');
+  const [displayName, setDisplayName] = useState("");
   const [hasPending, setHasPending] = useState(false);
   const stateRef = useRef(state);
   const revisionRef = useRef(0);
@@ -176,7 +162,14 @@ export function BusinessProvider({
   const busyRef = useRef(false);
   const loadingRef = useRef(false);
   const generation = useRef(0);
-  type Pending = { next: AppState; operation: string; requestId: string; expectedVersion: number; entityId: string | null; reason: string | null };
+  type Pending = {
+    next: AppState;
+    operation: string;
+    requestId: string;
+    expectedVersion: number;
+    entityId: string | null;
+    reason: string | null;
+  };
   const pendingRef = useRef<Pending | null>(null);
 
   function replace(next: AppState): void {
@@ -189,9 +182,14 @@ export function BusinessProvider({
     loadingRef.current = true;
     const ticket = generation.current;
     try {
-      const { data, error } = await supabase.rpc('read_shared_business');
+      const { data, error } = await supabase.rpc("read_shared_business");
       if (ticket !== generation.current) return;
-      if (error) throw new Error(error.code === '42501' ? 'Esta cuenta no tiene acceso administrativo a AlFaro. Usa uno de los dos correos autorizados y confirma tu correo.' : 'No se pudieron cargar los datos. Comprueba la conexión y pulsa Actualizar.');
+      if (error)
+        throw new Error(
+          error.code === "42501"
+            ? "Esta cuenta no tiene acceso administrativo a AlFaro. Usa uno de los dos correos autorizados y confirma tu correo."
+            : "No se pudieron cargar los datos. Comprueba la conexión y pulsa Actualizar.",
+        );
       const result = parseSharedState(data);
       revisionRef.current = result.version;
       replace(result.state);
@@ -199,9 +197,15 @@ export function BusinessProvider({
       setReady(true);
       if (!pendingRef.current) setPersistenceError(null);
     } catch (error) {
-      if (ticket === generation.current) setPersistenceError(error instanceof Error ? error.message : 'No se pudieron cargar los datos.');
+      if (ticket === generation.current)
+        setPersistenceError(
+          error instanceof Error ? error.message : "No se pudieron cargar los datos.",
+        );
     } finally {
-      if (ticket === generation.current) { loadingRef.current = false; setHydrated(true); }
+      if (ticket === generation.current) {
+        loadingRef.current = false;
+        setHydrated(true);
+      }
     }
   }
 
@@ -221,35 +225,52 @@ export function BusinessProvider({
     if (!authReady || !user) return;
     const ticket = generation.current;
     void refresh();
-    void supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle().then(({ data }) => {
-      if (ticket === generation.current) setDisplayName(data?.display_name ?? user.email ?? 'Administrador');
-    });
+    void supabase
+      .from("profiles")
+      .select("display_name")
+      .eq("id", user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (ticket === generation.current)
+          setDisplayName(data?.display_name ?? user.email ?? "Administrador");
+      });
     let timer: ReturnType<typeof setTimeout> | undefined;
     let subscribed = false;
     const invalidate = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => void refresh(), 200);
     };
-    const channel = supabase.channel('alfaro-business', { config: { private: true } })
-      .on('broadcast', { event: 'changed' }, invalidate)
+    const channel = supabase
+      .channel("alfaro-business", { config: { private: true } })
+      .on("broadcast", { event: "changed" }, invalidate)
       .subscribe((status) => {
         if (ticket !== generation.current) return;
-        setConnected(status === 'SUBSCRIBED');
-        if (status === 'SUBSCRIBED') { if (subscribed || !readyRef.current) invalidate(); subscribed = true; }
+        setConnected(status === "SUBSCRIBED");
+        if (status === "SUBSCRIBED") {
+          if (subscribed || !readyRef.current) invalidate();
+          subscribed = true;
+        }
       });
-    const online = () => { void refresh(); };
-    const offline = () => { setConnected(false); setPersistenceError('Sin conexión. No se guardarán operaciones hasta recuperar la conexión.'); };
-    const focus = () => { if (!document.hidden) void refresh(); };
-    window.addEventListener('online', online);
-    window.addEventListener('offline', offline);
-    document.addEventListener('visibilitychange', focus);
+    const online = () => {
+      void refresh();
+    };
+    const offline = () => {
+      setConnected(false);
+      setPersistenceError("Sin conexión. No se guardarán operaciones hasta recuperar la conexión.");
+    };
+    const focus = () => {
+      if (!document.hidden) void refresh();
+    };
+    window.addEventListener("online", online);
+    window.addEventListener("offline", offline);
+    document.addEventListener("visibilitychange", focus);
     return () => {
       generation.current += 1;
       if (timer) clearTimeout(timer);
       void supabase.removeChannel(channel);
-      window.removeEventListener('online', online);
-      window.removeEventListener('offline', offline);
-      document.removeEventListener('visibilitychange', focus);
+      window.removeEventListener("online", online);
+      window.removeEventListener("offline", offline);
+      document.removeEventListener("visibilitychange", focus);
     };
   }, [authReady, user?.id]);
 
@@ -263,15 +284,19 @@ export function BusinessProvider({
       ...(pending.entityId !== null ? { p_entity_id: pending.entityId } : {}),
       ...(pending.reason !== null ? { p_reason: pending.reason } : {}),
     };
-    const { data, error } = await supabase.rpc('save_shared_business', args);
-    if (ticket !== generation.current) throw new Error('La sesión cambió; vuelve a entrar.');
+    const { data, error } = await supabase.rpc("save_shared_business", args);
+    if (ticket !== generation.current) throw new Error("La sesión cambió; vuelve a entrar.");
     if (error) {
-      if (error.code === '40001') {
+      if (error.code === "40001") {
         pendingRef.current = null;
         setHasPending(false);
-        throw new Error('Otra sesión cambió los datos. Pulsa Actualizar, revisa los importes y vuelve a confirmar.');
+        throw new Error(
+          "Otra sesión cambió los datos. Pulsa Actualizar, revisa los importes y vuelve a confirmar.",
+        );
       }
-      throw new Error('No se confirmó el guardado. Pulsa Reintentar guardado para comprobar la misma operación sin duplicarla.');
+      throw new Error(
+        "No se confirmó el guardado. Pulsa Reintentar guardado para comprobar la misma operación sin duplicarla.",
+      );
     }
     revisionRef.current = data;
     replace(pending.next);
@@ -285,32 +310,67 @@ export function BusinessProvider({
     if (!pending || busyRef.current) return;
     busyRef.current = true;
     setSyncing(true);
-    try { await sendPending(pending); }
-    catch (error) { setPersistenceError(error instanceof Error ? error.message : 'No se pudo guardar.'); throw error; }
-    finally { busyRef.current = false; setSyncing(false); }
+    try {
+      await sendPending(pending);
+    } catch (error) {
+      setPersistenceError(error instanceof Error ? error.message : "No se pudo guardar.");
+      throw error;
+    } finally {
+      busyRef.current = false;
+      setSyncing(false);
+    }
     await refresh();
   }
 
-  async function persist(next: AppState, operation: string, entityId: string | null = null, reason: string | null = null): Promise<void> {
-    if (!userIdRef.current || !readyRef.current) throw new Error('Carga los datos administrativos antes de guardar.');
-    if (busyRef.current || loadingRef.current) throw new Error('Espera a que termine la operación actual.');
-    if (pendingRef.current) throw new Error('Hay un guardado pendiente. Usa Reintentar guardado antes de crear otra operación.');
-    if (!navigator.onLine) throw new Error('No hay conexión. Conserva el formulario abierto y vuelve a intentarlo cuando regrese.');
+  async function persist(
+    next: AppState,
+    operation: string,
+    entityId: string | null = null,
+    reason: string | null = null,
+  ): Promise<void> {
+    if (!userIdRef.current || !readyRef.current)
+      throw new Error("Carga los datos administrativos antes de guardar.");
+    if (busyRef.current || loadingRef.current)
+      throw new Error("Espera a que termine la operación actual.");
+    if (pendingRef.current)
+      throw new Error(
+        "Hay un guardado pendiente. Usa Reintentar guardado antes de crear otra operación.",
+      );
+    if (!navigator.onLine)
+      throw new Error(
+        "No hay conexión. Conserva el formulario abierto y vuelve a intentarlo cuando regrese.",
+      );
     busyRef.current = true;
     setSyncing(true);
-    const pending: Pending = { next, operation, entityId, reason, requestId: crypto.randomUUID(), expectedVersion: revisionRef.current };
+    const pending: Pending = {
+      next,
+      operation,
+      entityId,
+      reason,
+      requestId: crypto.randomUUID(),
+      expectedVersion: revisionRef.current,
+    };
     pendingRef.current = pending;
     setHasPending(true);
-    try { await sendPending(pending); }
-    catch (error) { setPersistenceError(error instanceof Error ? error.message : 'No se pudo guardar.'); throw error; }
-    finally { busyRef.current = false; setSyncing(false); }
+    try {
+      await sendPending(pending);
+    } catch (error) {
+      setPersistenceError(error instanceof Error ? error.message : "No se pudo guardar.");
+      throw error;
+    } finally {
+      busyRef.current = false;
+      setSyncing(false);
+    }
     await refresh();
   }
 
   async function importState(value: unknown): Promise<void> {
     const imported = validateImport(value);
-    if (!canImportInto(stateRef.current)) throw new Error('La base compartida ya tiene datos. No se combinarán automáticamente historiales: requiere revisión para evitar duplicados.');
-    await persist(imported, 'datos_heredados_importados');
+    if (!canImportInto(stateRef.current))
+      throw new Error(
+        "La base compartida ya tiene datos. No se combinarán automáticamente historiales: requiere revisión para evitar duplicados.",
+      );
+    await persist(imported, "datos_heredados_importados");
   }
 
   async function update(
@@ -323,7 +383,8 @@ export function BusinessProvider({
 
   const actions: BusinessActions = {
     addProduct: async (input) => update((current) => addProduct(current, input), "producto_creado"),
-    addSupplier: async (input) => update((current) => addSupplier(current, input), "proveedor_creado"),
+    addSupplier: async (input) =>
+      update((current) => addSupplier(current, input), "proveedor_creado"),
     addClient: async (input) => update((current) => addClient(current, input), "cliente_creado"),
     createEntry: async (input) => {
       const result = commitEntry(stateRef.current, input);
@@ -394,7 +455,12 @@ export function BusinessProvider({
         actions,
         currentUser: displayName || user?.email || "Usuario",
         currentUserId: user?.id ?? "",
-        ready, connected, refresh, retryPending, hasPending, importState,
+        ready,
+        connected,
+        refresh,
+        retryPending,
+        hasPending,
+        importState,
       }}
     >
       {children}

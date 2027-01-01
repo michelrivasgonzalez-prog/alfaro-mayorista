@@ -1,12 +1,7 @@
 export type Currency = "CUP" | "USD";
 export type SaleType = "mayorista" | "detalle";
 export type ClientType = "mayorista" | "minorista";
-export type OrderStatus =
-  | "pendiente"
-  | "confirmado"
-  | "parcial"
-  | "entregado"
-  | "cancelado";
+export type OrderStatus = "pendiente" | "confirmado" | "parcial" | "entregado" | "cancelado";
 
 export interface Product {
   id: string;

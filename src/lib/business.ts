@@ -210,11 +210,7 @@ function round6(value: number): number {
   return Math.round((value + Number.EPSILON) * 1_000_000) / 1_000_000;
 }
 
-function prepareEntry(
-  state: AppState,
-  input: EntryDraftInput,
-  confirming: boolean,
-): PreparedEntry {
+function prepareEntry(state: AppState, input: EntryDraftInput, confirming: boolean): PreparedEntry {
   const supplier = state.suppliers.find((item) => item.id === input.supplierId);
   if (!supplier) throw new Error("Selecciona un proveedor.");
   if (!input.date) throw new Error("Indica la fecha de la entrada.");
@@ -259,9 +255,7 @@ export function saveEntryDraft(
 ): { state: AppState; id: string } {
   const prepared = prepareEntry(state, input, false);
   const next = clone(state);
-  const existing = entryId
-    ? next.entries.find((item) => item.id === entryId)
-    : undefined;
+  const existing = entryId ? next.entries.find((item) => item.id === entryId) : undefined;
   if (entryId && !existing) throw new Error("La entrada no existe.");
   if (existing && existing.status !== "borrador") {
     throw new Error("Solo se puede editar una entrada en borrador.");
@@ -358,10 +352,7 @@ function applyEntryConfirmation(
   }
 }
 
-export function commitEntry(
-  state: AppState,
-  input: EntryInput,
-): { state: AppState; id: string } {
+export function commitEntry(state: AppState, input: EntryInput): { state: AppState; id: string } {
   const prepared = prepareEntry(state, input, true);
   const next = clone(state);
   const entryId = makeId("ent");
@@ -429,9 +420,8 @@ export function annulEntry(
     }
     const oldValue = product.stockPresentations * product.averageCostCUP;
     const reversedValue = line.quantity * line.unitCostCUP;
-    product.averageCostCUP = remaining > 0
-      ? Math.max(0, round6((oldValue - reversedValue) / remaining))
-      : 0;
+    product.averageCostCUP =
+      remaining > 0 ? Math.max(0, round6((oldValue - reversedValue) / remaining)) : 0;
     product.stockPresentations = remaining;
   }
   entry.annulledBalance = entry.balance;
@@ -456,15 +446,10 @@ export interface SaleInput {
   lines: Array<{ productId: string; quantity: number; unitPrice: number }>;
 }
 
-export function commitSale(
-  state: AppState,
-  input: SaleInput,
-): { state: AppState; id: string } {
+export function commitSale(state: AppState, input: SaleInput): { state: AppState; id: string } {
   if (!input.lines.length) throw new Error("Agrega al menos un producto a la venta.");
   requiredBox(state, input.boxId);
-  const client = input.clientId
-    ? state.clients.find((item) => item.id === input.clientId)
-    : null;
+  const client = input.clientId ? state.clients.find((item) => item.id === input.clientId) : null;
   if (input.clientId && !client) throw new Error("Selecciona un cliente válido.");
   const exchangeRate = rateFor(state, input.currency);
   const next = clone(state);
@@ -477,10 +462,7 @@ export function commitSale(
     if (line.unitPrice < 0) throw new Error("El precio no puede ser negativo.");
     const current = next.products.find((item) => item.id === product.id);
     if (!current) throw new Error("El producto no existe.");
-    if (
-      !next.settings.allowNegativeStock &&
-      current.stockPresentations < line.quantity
-    ) {
+    if (!next.settings.allowNegativeStock && current.stockPresentations < line.quantity) {
       throw new Error(
         `Stock insuficiente para ${product.name}: quedan ${current.stockPresentations} ${product.presentation}(s).`,
       );
@@ -510,13 +492,8 @@ export function commitSale(
     throw new Error("El cobro debe estar entre cero y el total de la venta.");
   }
   const balance = round2(total - paidAmount);
-  if (
-    balance > 0 &&
-    (input.type !== "mayorista" || !client || client.type !== "mayorista")
-  ) {
-    throw new Error(
-      "El crédito solo está disponible para clientes mayoristas registrados.",
-    );
+  if (balance > 0 && (input.type !== "mayorista" || !client || client.type !== "mayorista")) {
+    throw new Error("El crédito solo está disponible para clientes mayoristas registrados.");
   }
   if (input.orderId) {
     const order = next.orders.find((item) => item.id === input.orderId);
@@ -530,13 +507,9 @@ export function commitSale(
       if (line.quantity > remaining) {
         throw new Error("La entrega supera la cantidad pendiente del pedido.");
       }
-      orderLine.deliveredQuantity = round2(
-        orderLine.deliveredQuantity + line.quantity,
-      );
+      orderLine.deliveredQuantity = round2(orderLine.deliveredQuantity + line.quantity);
     }
-    const fullyDelivered = order.lines.every(
-      (line) => line.deliveredQuantity >= line.quantity,
-    );
+    const fullyDelivered = order.lines.every((line) => line.deliveredQuantity >= line.quantity);
     order.status = fullyDelivered ? "entregado" : "parcial";
     order.saleIds.push(saleId);
   }
@@ -593,14 +566,9 @@ export interface OrderInput {
   lines: Array<{ productId: string; quantity: number; unitPrice: number }>;
 }
 
-export function commitOrder(
-  state: AppState,
-  input: OrderInput,
-): { state: AppState; id: string } {
+export function commitOrder(state: AppState, input: OrderInput): { state: AppState; id: string } {
   if (!input.lines.length) throw new Error("Agrega al menos un producto al pedido.");
-  const client = input.clientId
-    ? state.clients.find((item) => item.id === input.clientId)
-    : null;
+  const client = input.clientId ? state.clients.find((item) => item.id === input.clientId) : null;
   if (input.clientId && !client) throw new Error("Selecciona un cliente válido.");
   const clientName = client?.name ?? input.clientName.trim();
   if (!clientName) throw new Error("Escribe un nombre o usa Cliente predeterminado.");
@@ -926,11 +894,7 @@ export function recordCashCount(
   return next;
 }
 
-export function updateExchangeRate(
-  state: AppState,
-  rate: number,
-  notes: string,
-): AppState {
+export function updateExchangeRate(state: AppState, rate: number, notes: string): AppState {
   if (!Number.isFinite(rate) || rate <= 0) {
     throw new Error("La tasa debe ser mayor que cero.");
   }
@@ -968,9 +932,7 @@ export function getCashBalance(
     state.cashMovements
       .filter(
         (movement) =>
-          movement.boxId === boxId &&
-          movement.currency === currency &&
-          !movement.reversedBy,
+          movement.boxId === boxId && movement.currency === currency && !movement.reversedBy,
       )
       .reduce(
         (sum, movement) =>
@@ -1011,10 +973,7 @@ export function getLowStockProducts(state: AppState): Product[] {
   );
 }
 
-export function getClientBalance(
-  state: AppState,
-  clientId: string,
-): Record<Currency, number> {
+export function getClientBalance(state: AppState, clientId: string): Record<Currency, number> {
   const totals: Record<Currency, number> = { CUP: 0, USD: 0 };
   for (const sale of state.sales) {
     if (sale.clientId === clientId && sale.status === "confirmada") {
@@ -1024,10 +983,7 @@ export function getClientBalance(
   return { CUP: round2(totals.CUP), USD: round2(totals.USD) };
 }
 
-export function getSupplierBalance(
-  state: AppState,
-  supplierId: string,
-): Record<Currency, number> {
+export function getSupplierBalance(state: AppState, supplierId: string): Record<Currency, number> {
   const totals: Record<Currency, number> = { CUP: 0, USD: 0 };
   for (const entry of state.entries) {
     if (entry.supplierId === supplierId && entry.status === "confirmada") {
@@ -1119,15 +1075,10 @@ export function allocateSupplierAdvance(
   return next;
 }
 
-export function getUnallocatedSupplierAdvance(
-  state: AppState,
-  payment: SupplierPayment,
-): number {
+export function getUnallocatedSupplierAdvance(state: AppState, payment: SupplierPayment): number {
   const allocated = payment.allocations.reduce((sum, allocation) => {
     const entry = state.entries.find((item) => item.id === allocation.documentId);
     return entry?.status === "anulada" ? sum : sum + allocation.amount;
   }, 0);
-  return round2(
-    payment.amount - allocated,
-  );
+  return round2(payment.amount - allocated);
 }

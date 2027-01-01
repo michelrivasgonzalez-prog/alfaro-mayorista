@@ -152,11 +152,18 @@ function InventoryPage() {
                       </p>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Badge className={low ? "bg-warning text-warning-foreground" : "bg-success text-success-foreground"}>
+                      <Badge
+                        className={
+                          low
+                            ? "bg-warning text-warning-foreground"
+                            : "bg-success text-success-foreground"
+                        }
+                      >
                         {formatNumber(product.stockPresentations)} {product.presentation}(s)
                       </Badge>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {formatNumber(product.stockPresentations * product.unitsPerPresentation)} {product.baseUnit}
+                        {formatNumber(product.stockPresentations * product.unitsPerPresentation)}{" "}
+                        {product.baseUnit}
                       </p>
                     </td>
                     <td className="px-4 py-3 text-right">{formatCUP(product.averageCostCUP)}</td>

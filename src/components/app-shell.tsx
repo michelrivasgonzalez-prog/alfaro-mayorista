@@ -18,6 +18,7 @@ import {
   WalletCards,
   Warehouse,
   LogOut,
+  LockKeyhole,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -48,6 +49,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { LoadingScreen } from "@/components/common";
+import { LocalPinProvider, useLocalPin } from "@/components/local-pin";
 import { useBusiness } from "@/lib/store";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -127,7 +129,8 @@ function AppSidebar() {
             <SidebarGroupContent>
               <SidebarMenu>
                 {group.items.map((item) => {
-                  const active = item.url === "/" ? pathname === "/" : pathname.startsWith(item.url);
+                  const active =
+                    item.url === "/" ? pathname === "/" : pathname.startsWith(item.url);
                   return (
                     <SidebarMenuItem key={item.url}>
                       <SidebarMenuButton
@@ -178,6 +181,7 @@ function AppSidebar() {
 
 function AccountFooter() {
   const { currentUser } = useBusiness();
+  const { pinEnabled, lock } = useLocalPin();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -193,8 +197,20 @@ function AccountFooter() {
       <Coins className="h-4 w-4 shrink-0 text-sidebar-foreground/70" />
       <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
         <p className="truncate text-xs font-medium">{currentUser}</p>
-        <p className="text-[11px] text-sidebar-foreground/60">Datos privados en la nube</p>
+        <p className="text-[11px] text-sidebar-foreground/60">Datos compartidos del negocio</p>
       </div>
+      {pinEnabled ? (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={lock}
+          className="shrink-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden"
+          aria-label="Bloquear este dispositivo"
+          title="Bloquear este dispositivo"
+        >
+          <LockKeyhole />
+        </Button>
+      ) : null}
       <Button
         variant="ghost"
         size="icon-sm"
@@ -372,8 +388,17 @@ function MobileNavigation() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { hydrated, persistenceError, syncing } = useBusiness();
+  const { hydrated, currentUserId } = useBusiness();
   if (!hydrated) return <LoadingScreen />;
+  return (
+    <LocalPinProvider userId={currentUserId}>
+      <AppShellContent>{children}</AppShellContent>
+    </LocalPinProvider>
+  );
+}
+
+function AppShellContent({ children }: { children: ReactNode }) {
+  const { persistenceError, syncing, connected, hasPending, refresh, retryPending } = useBusiness();
   return (
     <SidebarProvider>
       <div className="flex min-h-screen w-full">
@@ -389,13 +414,37 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </header>
           {persistenceError ? (
-            <div className="border-b bg-destructive px-4 py-2 text-center text-xs text-destructive-foreground">
-              {persistenceError}
+            <div
+              className="flex flex-wrap items-center justify-center gap-2 border-b bg-destructive px-4 py-2 text-center text-xs text-destructive-foreground"
+              role="alert"
+            >
+              <span>{persistenceError}</span>
+              <Button type="button" variant="secondary" size="sm" onClick={() => void refresh()}>
+                Actualizar
+              </Button>
+              {hasPending ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void retryPending().catch(() => undefined)}
+                >
+                  Reintentar guardado
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          {!persistenceError && !connected ? (
+            <div className="flex flex-wrap items-center justify-center gap-2 border-b bg-secondary px-4 py-2 text-center text-xs text-secondary-foreground">
+              <span>La sincronización automática no está conectada.</span>
+              <Button type="button" variant="outline" size="sm" onClick={() => void refresh()}>
+                Actualizar
+              </Button>
             </div>
           ) : null}
           {syncing ? (
             <div className="border-b bg-secondary px-4 py-1 text-center text-[11px] text-secondary-foreground">
-              Guardando en Lovable Cloud…
+              Guardando datos compartidos…
             </div>
           ) : null}
           <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 pb-24 sm:p-6 sm:pb-24 md:pb-8">

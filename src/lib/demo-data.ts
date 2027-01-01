@@ -14,9 +14,7 @@ export function createEmptyState(): AppState {
     entries: [],
     sales: [],
     orders: [],
-    cashBoxes: [
-      { id: DEFAULT_BOX_ID, name: "Caja 1", isDefault: true, active: true },
-    ],
+    cashBoxes: [{ id: DEFAULT_BOX_ID, name: "Caja 1", isDefault: true, active: true }],
     cashMovements: [],
     clientPayments: [],
     supplierPayments: [],

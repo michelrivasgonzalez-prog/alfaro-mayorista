@@ -91,23 +91,31 @@ describe("Entradas de mercancía", () => {
     expect(entry?.balance).toBe(30000);
     expect(getPayables(result.state).CUP).toBe(30000);
     expect(result.state.cashMovements).toHaveLength(0);
-    expect(() => confirmEntry(result.state, result.id, {
-      paidAmount: 0,
-      boxId: DEFAULT_BOX_ID,
-      createdBy: "pruebas@alfaro.local",
-    })).toThrow("no se puede repetir");
+    expect(() =>
+      confirmEntry(result.state, result.id, {
+        paidAmount: 0,
+        boxId: DEFAULT_BOX_ID,
+        createdBy: "pruebas@alfaro.local",
+      }),
+    ).toThrow("no se puede repetir");
     expect(result.state.supplierPayments).toHaveLength(0);
   });
 
   it("registra un solo pago y separa el saldo pendiente al confirmar", () => {
     const { state } = fixture();
-    const result = commitEntry(state, { ...entryInput(), paidAmount: 12000, boxId: DEFAULT_BOX_ID });
+    const result = commitEntry(state, {
+      ...entryInput(),
+      paidAmount: 12000,
+      boxId: DEFAULT_BOX_ID,
+    });
     const entry = result.state.entries[0];
 
     expect(entry?.paidAmount).toBe(12000);
     expect(entry?.balance).toBe(18000);
     expect(result.state.supplierPayments).toHaveLength(1);
-    expect(result.state.supplierPayments[0]?.allocations).toEqual([{ documentId: result.id, amount: 12000 }]);
+    expect(result.state.supplierPayments[0]?.allocations).toEqual([
+      { documentId: result.id, amount: 12000 },
+    ]);
     expect(result.state.cashMovements).toHaveLength(1);
     expect(getCashBalance(result.state, "CUP")).toBe(-12000);
     expect(getPayables(result.state).CUP).toBe(18000);
@@ -116,7 +124,10 @@ describe("Entradas de mercancía", () => {
   it("mantiene USD y CUP independientes y usa la tasa solo para el costo informativo", () => {
     const { state } = fixture();
     const result = commitEntry(state, {
-      ...entryInput({ currency: "USD", lines: [{ productId: "prod-1", quantity: 2, unitCost: 50 }] }),
+      ...entryInput({
+        currency: "USD",
+        lines: [{ productId: "prod-1", quantity: 2, unitCost: 50 }],
+      }),
       paidAmount: 25,
       boxId: DEFAULT_BOX_ID,
     });
@@ -130,15 +141,27 @@ describe("Entradas de mercancía", () => {
 
   it("anula con motivo, revierte inventario y convierte lo pagado en anticipo sin mover caja", () => {
     const { state } = fixture();
-    const confirmed = commitEntry(state, { ...entryInput(), paidAmount: 12000, boxId: DEFAULT_BOX_ID });
+    const confirmed = commitEntry(state, {
+      ...entryInput(),
+      paidAmount: 12000,
+      boxId: DEFAULT_BOX_ID,
+    });
     const payment = confirmed.state.supplierPayments[0];
     if (!payment) throw new Error("Falta el pago de la prueba");
     const second = commitEntry(confirmed.state, {
-      ...entryInput({ reference: "FAC-002", lines: [{ productId: "prod-1", quantity: 1, unitCost: 6000 }] }),
+      ...entryInput({
+        reference: "FAC-002",
+        lines: [{ productId: "prod-1", quantity: 1, unitCost: 6000 }],
+      }),
       paidAmount: 0,
       boxId: DEFAULT_BOX_ID,
     });
-    const result = annulEntry(second.state, confirmed.id, "Mercancía devuelta", "pruebas@alfaro.local");
+    const result = annulEntry(
+      second.state,
+      confirmed.id,
+      "Mercancía devuelta",
+      "pruebas@alfaro.local",
+    );
     const annulled = result.entries.find((entry) => entry.id === confirmed.id);
     const remainingPayment = result.supplierPayments.find((item) => item.id === payment.id);
     if (!remainingPayment) throw new Error("Falta el pago anulado de la prueba");
@@ -148,19 +171,32 @@ describe("Entradas de mercancía", () => {
     expect(annulled?.annulledBalance).toBe(18000);
     expect(annulled?.balance).toBe(0);
     expect(result.products[0]?.stockPresentations).toBe(11);
-    expect(result.products[0]?.averageCostCUP).toBeCloseTo(4000, 6);
+    expect(result.products[0]?.averageCostCUP).toBeCloseTo((10 * 4000 + 6000) / 11, 6);
     expect(result.cashMovements).toHaveLength(1);
     expect(getUnallocatedSupplierAdvance(result, remainingPayment)).toBe(12000);
 
-    const allocated = allocateSupplierAdvance(result, { paymentId: payment.id, entryId: second.id, amount: 5000 });
+    const allocated = allocateSupplierAdvance(result, {
+      paymentId: payment.id,
+      entryId: second.id,
+      amount: 5000,
+    });
     expect(allocated.cashMovements).toHaveLength(1);
     expect(allocated.entries.find((entry) => entry.id === second.id)?.paidAmount).toBe(5000);
-    expect(getUnallocatedSupplierAdvance(allocated, allocated.supplierPayments[0] ?? remainingPayment)).toBe(7000);
+    expect(
+      getUnallocatedSupplierAdvance(allocated, allocated.supplierPayments[0] ?? remainingPayment),
+    ).toBe(7000);
   });
 
   it("bloquea una anulación que dejaría stock negativo", () => {
     const { state } = fixture();
-    state.clients.push({ id: "cli-1", name: "Cliente mayorista", type: "mayorista", phone: "", notes: "", createdAt: "2026-12-29T00:00:00.000Z" });
+    state.clients.push({
+      id: "cli-1",
+      name: "Cliente mayorista",
+      type: "mayorista",
+      phone: "",
+      notes: "",
+      createdAt: "2026-12-29T00:00:00.000Z",
+    });
     const confirmed = commitEntry(state, { ...entryInput(), paidAmount: 0, boxId: DEFAULT_BOX_ID });
     const sold = commitSale(confirmed.state, {
       date: "2026-12-29",
@@ -176,18 +212,37 @@ describe("Entradas de mercancía", () => {
     });
 
     expect(sold.state.products[0]?.stockPresentations).toBe(3);
-    expect(() => annulEntry(sold.state, confirmed.id, "Reversión imposible", "pruebas@alfaro.local")).toThrow("no tiene suficientes existencias");
+    expect(() =>
+      annulEntry(sold.state, confirmed.id, "Reversión imposible", "pruebas@alfaro.local"),
+    ).toThrow("no tiene suficientes existencias");
     expect(sold.state.entries[0]?.status).toBe("confirmada");
   });
 
   it("rechaza cantidades o costos no positivos y productos repetidos", () => {
     const { state } = fixture();
-    expect(() => saveEntryDraft(state, entryInput({ lines: [{ productId: "prod-1", quantity: 0, unitCost: 6000 }] }))).toThrow("cantidad");
-    expect(() => saveEntryDraft(state, entryInput({ lines: [{ productId: "prod-1", quantity: 1, unitCost: 0 }] }))).toThrow("costo unitario");
-    expect(() => saveEntryDraft(state, entryInput({ lines: [
-      { productId: "prod-1", quantity: 1, unitCost: 6000 },
-      { productId: "prod-1", quantity: 1, unitCost: 6000 },
-    ] }))).toThrow("No repitas");
+    expect(() =>
+      saveEntryDraft(
+        state,
+        entryInput({ lines: [{ productId: "prod-1", quantity: 0, unitCost: 6000 }] }),
+      ),
+    ).toThrow("cantidad");
+    expect(() =>
+      saveEntryDraft(
+        state,
+        entryInput({ lines: [{ productId: "prod-1", quantity: 1, unitCost: 0 }] }),
+      ),
+    ).toThrow("costo unitario");
+    expect(() =>
+      saveEntryDraft(
+        state,
+        entryInput({
+          lines: [
+            { productId: "prod-1", quantity: 1, unitCost: 6000 },
+            { productId: "prod-1", quantity: 1, unitCost: 6000 },
+          ],
+        }),
+      ),
+    ).toThrow("No repitas");
   });
 
   it("no duplica un producto activo con el mismo nombre y presentación", () => {
@@ -207,6 +262,8 @@ describe("Entradas de mercancía", () => {
       averageCostCUP: 0,
     };
     const result = addProduct(state, input);
-    expect(() => addProduct(result, { ...input, name: "azúcar", presentation: "PACA" })).toThrow("Ya existe");
+    expect(() => addProduct(result, { ...input, name: "azúcar", presentation: "PACA" })).toThrow(
+      "Ya existe",
+    );
   });
 });

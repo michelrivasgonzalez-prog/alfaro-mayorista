@@ -40,7 +40,9 @@ export const Route = createFileRoute("/_authenticated/")({
 
 function DashboardPage() {
   const { state } = useBusiness();
-  const salesToday = state.sales.filter((sale) => sale.status === "confirmada" && isToday(sale.date));
+  const salesToday = state.sales.filter(
+    (sale) => sale.status === "confirmada" && isToday(sale.date),
+  );
   const entriesToday = state.entries.filter(
     (entry) => entry.status === "confirmada" && isToday(entry.date),
   );
@@ -168,7 +170,9 @@ function DashboardPage() {
                         <p className="font-medium">{sale.clientName}</p>
                         <p className="text-xs capitalize text-muted-foreground">{sale.type}</p>
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground">{formatDateTime(sale.date)}</td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {formatDateTime(sale.date)}
+                      </td>
                       <td className="px-4 py-3 text-right font-medium">
                         {formatMoney(sale.total, sale.currency)}
                       </td>
@@ -205,15 +209,22 @@ function DashboardPage() {
         </SectionCard>
 
         <div className="space-y-6">
-          <SectionCard title="Stock que necesita atención" description="Productos en o bajo su mínimo.">
+          <SectionCard
+            title="Stock que necesita atención"
+            description="Productos en o bajo su mínimo."
+          >
             {lowStock.length ? (
               <div className="space-y-3">
                 {lowStock.slice(0, 5).map((product) => (
-                  <div key={product.id} className="flex items-center justify-between gap-3 rounded-lg bg-muted/60 p-3">
+                  <div
+                    key={product.id}
+                    className="flex items-center justify-between gap-3 rounded-lg bg-muted/60 p-3"
+                  >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{product.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        Mínimo: {formatNumber(product.minStockPresentations)} {product.presentation}(s)
+                        Mínimo: {formatNumber(product.minStockPresentations)} {product.presentation}
+                        (s)
                       </p>
                     </div>
                     <Badge className="shrink-0 bg-warning text-warning-foreground">
@@ -230,7 +241,10 @@ function DashboardPage() {
             )}
           </SectionCard>
 
-          <SectionCard title="Pedidos abiertos" description="No descuentan inventario hasta entregarse.">
+          <SectionCard
+            title="Pedidos abiertos"
+            description="No descuentan inventario hasta entregarse."
+          >
             {pendingOrders.length ? (
               <div className="space-y-3">
                 {pendingOrders.slice(0, 4).map((order) => (

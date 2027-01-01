@@ -60,7 +60,12 @@ export function SupplierDialog({ children }: { children: ReactNode }) {
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="supplier-name">Nombre</Label>
-            <Input id="supplier-name" value={name} onChange={(e) => setName(e.target.value)} required />
+            <Input
+              id="supplier-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="supplier-phone">Teléfono</Label>
@@ -68,11 +73,19 @@ export function SupplierDialog({ children }: { children: ReactNode }) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="supplier-notes">Notas</Label>
-            <Textarea id="supplier-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <Textarea
+              id="supplier-notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-            <Button type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar proveedor"}</Button>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {pending ? "Guardando…" : "Guardar proveedor"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -112,17 +125,26 @@ export function ClientDialog({ children }: { children: ReactNode }) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Nuevo cliente</DialogTitle>
-          <DialogDescription>Solo los mayoristas registrados podrán comprar a crédito.</DialogDescription>
+          <DialogDescription>
+            Solo los mayoristas registrados podrán comprar a crédito.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="client-name">Nombre</Label>
-            <Input id="client-name" value={name} onChange={(e) => setName(e.target.value)} required />
+            <Input
+              id="client-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
           </div>
           <div className="space-y-2">
             <Label>Clasificación</Label>
             <Select value={type} onValueChange={(value) => setType(value as ClientType)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="mayorista">Mayorista</SelectItem>
                 <SelectItem value="minorista">Minorista</SelectItem>
@@ -138,8 +160,12 @@ export function ClientDialog({ children }: { children: ReactNode }) {
             <Textarea id="client-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-            <Button type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar cliente"}</Button>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {pending ? "Guardando…" : "Guardar cliente"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -41,7 +41,8 @@ function AuthPage() {
     setLoading(true);
     try {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw new Error("Correo o contraseña incorrectos, o el correo aún no está confirmado.");
+      if (error)
+        throw new Error("Correo o contraseña incorrectos, o el correo aún no está confirmado.");
       await navigate({ to: "/" });
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -90,7 +91,7 @@ function AuthPage() {
             <CardDescription>
               {confirmationSent
                 ? "Te enviamos un enlace de confirmación. Después de confirmarlo, podrás iniciar sesión."
-                : "Tus datos comerciales se guardan de forma privada en Lovable Cloud."}
+                : "Geuris y Yanitza consultan los mismos datos del negocio en Lovable Cloud."}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -124,12 +125,14 @@ function AuthPage() {
                       setEmail={setEmail}
                       password={password}
                       setPassword={setPassword}
+                      creating
                     />
                     <Button type="submit" className="w-full" disabled={loading}>
                       {loading ? "Creando…" : "Crear cuenta"}
                     </Button>
                     <p className="text-xs text-muted-foreground">
-                      La contraseña debe tener al menos 6 caracteres. No se crearán perfiles públicos.
+                      Solo los correos autorizados de Geuris y Yanitza pueden crear una cuenta. La
+                      contraseña debe tener al menos 12 caracteres.
                     </p>
                   </form>
                 </TabsContent>
@@ -147,11 +150,13 @@ function AuthFields({
   setEmail,
   password,
   setPassword,
+  creating = false,
 }: {
   email: string;
   setEmail: (value: string) => void;
   password: string;
   setPassword: (value: string) => void;
+  creating?: boolean;
 }) {
   return (
     <>
@@ -177,8 +182,8 @@ function AuthFields({
           <Input
             id="auth-password"
             type="password"
-            autoComplete="current-password"
-            minLength={6}
+            autoComplete={creating ? "new-password" : "current-password"}
+            minLength={creating ? 12 : 6}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             className="pl-9"

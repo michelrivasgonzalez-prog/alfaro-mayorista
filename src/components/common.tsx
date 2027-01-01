@@ -88,9 +88,7 @@ export function SectionCard({
       <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
         <div>
           <CardTitle className="text-base">{title}</CardTitle>
-          {description ? (
-            <p className="mt-1 text-xs text-muted-foreground">{description}</p>
-          ) : null}
+          {description ? <p className="mt-1 text-xs text-muted-foreground">{description}</p> : null}
         </div>
         {action}
       </CardHeader>
