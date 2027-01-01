@@ -15,10 +15,10 @@
 - [ ] Confirmar que las migraciones y funciones RPC están aplicadas en el proyecto Supabase/Lovable de producción.
 - [ ] Verificar que el trigger de autenticación rechaza en servidor cualquier correo fuera de la lista autorizada.
 - [ ] Confirmar que ambos correos autorizados tienen rol administrativo idéntico y que no existen usuarios operativos adicionales.
-- [ ] Ejecutar pruebas, lint, TypeScript y build en CI.
+- [x] CI: 19/19 pruebas, lint sin errores (10 advertencias), TypeScript y build de producción correctos.
 - [ ] Probar en navegador el registro, inicio/cierre de sesión, PIN, recuperación e importación.
 - [ ] Probar dos sesiones/dispositivos reales con cambios simultáneos, conflictos, desconexión y reconexión.
-- [ ] Revisar la política de bloqueo/rate limit del PIN local y añadirla si no existe.
+- [x] Añadir bloqueo progresivo local del PIN: 5 fallos = 1 minuto, 10 = 5 minutos y 15 = 15 minutos. Es una barrera local de conveniencia, no sustituye la autenticación del servidor.
 - [ ] Activar las cuentas reales de Geuris y Yanitza cuando se disponga de sus correos.
 
 ## Fuera de Fase 1
