@@ -1,8 +1,11 @@
 import { webcrypto } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  clearLocalPinFailures,
   createLocalPinRecord,
+  getLocalPinLockoutMs,
   parseLocalPinRecord,
+  recordLocalPinFailure,
   readLocalPin,
   removeStoredLocalPin,
   verifyLocalPin,
@@ -15,6 +18,29 @@ afterAll(() => vi.unstubAllGlobals());
 
 describe("PIN local de seis dígitos", () => {
   beforeEach(() => window.localStorage.clear());
+  it("aplica bloqueo progresivo tras cinco intentos fallidos y lo conserva al recargar", () => {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      recordLocalPinFailure("geuris-id", 1_000);
+    }
+    expect(getLocalPinLockoutMs("geuris-id", 1_000)).toBe(0);
+    const fifth = recordLocalPinFailure("geuris-id", 1_000);
+    expect(fifth.lockedUntil).toBe(61_000);
+    expect(getLocalPinLockoutMs("geuris-id", 31_000)).toBe(30_000);
+    expect(getLocalPinLockoutMs("geuris-id", 61_000)).toBe(0);
+  });
+
+  it("eleva el bloqueo tras diez y quince fallos y se limpia con un PIN correcto", () => {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const state = recordLocalPinFailure("yanitza-id", 100_000 + attempt * 300_000);
+      if (attempt === 9) expect(state.lockedUntil).toBe(100_000 + 9 * 300_000 + 5 * 60_000);
+    }
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const state = recordLocalPinFailure("yanitza-id", 10_000_000 + attempt * 1_000_000);
+      if (attempt === 4) expect(state.lockedUntil).toBe(10_000_000 + 4 * 1_000_000 + 15 * 60_000);
+    }
+    clearLocalPinFailures("yanitza-id");
+    expect(getLocalPinLockoutMs("yanitza-id", 20_000_000)).toBe(0);
+  });
 
   it("rechaza valores que no tienen exactamente seis dígitos", async () => {
     await expect(createLocalPinRecord("12345")).rejects.toThrow("seis dígitos");

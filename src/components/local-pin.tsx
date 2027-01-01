@@ -15,8 +15,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  clearLocalPinFailures,
   createLocalPinRecord,
+  getLocalPinLockoutMs,
   readLocalPin,
+  recordLocalPinFailure,
   removeStoredLocalPin,
   verifyLocalPin,
   writeLocalPin,
@@ -77,6 +80,7 @@ export function LocalPinProvider({ userId, children }: { userId: string; childre
           throw new Error("Escribe el PIN actual correcto para quitarlo.");
         }
         removeStoredLocalPin(userId);
+        clearLocalPinFailures(userId);
         setRecord(null);
         setLocked(false);
       },
@@ -95,6 +99,7 @@ export function LocalPinProvider({ userId, children }: { userId: string; childre
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw new Error("La contraseña no es correcta. El PIN local no se ha quitado.");
         removeStoredLocalPin(userId);
+        clearLocalPinFailures(userId);
         setRecord(null);
         setLocked(false);
       },
@@ -105,7 +110,7 @@ export function LocalPinProvider({ userId, children }: { userId: string; childre
   return (
     <LocalPinContext.Provider value={value}>
       {!checked ? <LoadingScreen /> : null}
-      {checked && locked ? <LocalPinUnlock /> : null}
+      {checked && locked ? <LocalPinUnlock userId={userId} /> : null}
       {checked && !locked ? children : null}
       {readError && checked && !locked ? (
         <p className="sr-only" role="alert">
@@ -116,7 +121,7 @@ export function LocalPinProvider({ userId, children }: { userId: string; childre
   );
 }
 
-function LocalPinUnlock() {
+function LocalPinUnlock({ userId }: { userId: string }) {
   const { unlock, resetPinWithPassword } = useLocalPin();
   const [pin, setPin] = useState("");
   const [password, setPassword] = useState("");
@@ -129,8 +134,28 @@ function LocalPinUnlock() {
     setPending(true);
     setError(null);
     try {
-      if (resetting) await resetPinWithPassword(password);
-      else await unlock(pin);
+      if (resetting) {
+        await resetPinWithPassword(password);
+      } else {
+        const remaining = getLocalPinLockoutMs(userId);
+        if (remaining > 0) {
+          throw new Error(
+            `Demasiados intentos. Vuelve a probar en ${Math.ceil(remaining / 1000)} segundos.`,
+          );
+        }
+        try {
+          await unlock(pin);
+          clearLocalPinFailures(userId);
+        } catch (cause) {
+          const attempt = recordLocalPinFailure(userId);
+          if (attempt.lockedUntil > Date.now()) {
+            throw new Error(
+              `PIN incorrecto. Bloqueo temporal de ${Math.ceil((attempt.lockedUntil - Date.now()) / 1000)} segundos.`,
+            );
+          }
+          throw cause;
+        }
+      }
     } catch (cause) {
       setError(getErrorMessage(cause));
     } finally {
