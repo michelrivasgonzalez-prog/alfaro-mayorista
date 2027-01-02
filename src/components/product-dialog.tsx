@@ -111,7 +111,9 @@ export function ProductDialog({ children, product }: { children: ReactNode; prod
         <DialogHeader>
           <DialogTitle>{product ? "Editar producto" : "Nuevo producto"}</DialogTitle>
           <DialogDescription>
-            {product ? "Actualiza los datos comerciales sin modificar el stock ni el costo histórico." : "Define la presentación comercial y su equivalencia en la unidad base."}
+            {product
+              ? "Actualiza los datos comerciales sin modificar el stock ni el costo histórico."
+              : "Define la presentación comercial y su equivalencia en la unidad base."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-5">

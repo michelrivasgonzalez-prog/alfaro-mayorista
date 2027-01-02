@@ -1,3 +1,4 @@
+/* eslint-disable prettier/prettier -- Preserve the existing compact mobile layout JSX. */
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Pencil, Plus, Power, Search } from "lucide-react";
