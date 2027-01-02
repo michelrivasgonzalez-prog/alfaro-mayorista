@@ -52,7 +52,12 @@ function DashboardPage() {
   const salesUSD = salesToday
     .filter((sale) => sale.currency === "USD")
     .reduce((sum, sale) => sum + sale.total, 0);
-  const entriesCUP = entriesToday.reduce((sum, entry) => sum + entry.total * entry.exchangeRate, 0);
+  const entriesCUP = entriesToday
+    .filter((entry) => entry.currency === "CUP")
+    .reduce((sum, entry) => sum + entry.total, 0);
+  const entriesUSD = entriesToday
+    .filter((entry) => entry.currency === "USD")
+    .reduce((sum, entry) => sum + entry.total, 0);
   const payables = getPayables(state);
   const receivables = getReceivables(state);
   const lowStock = getLowStockProducts(state);
@@ -93,7 +98,7 @@ function DashboardPage() {
         <StatCard
           title="Mercancía recibida hoy"
           value={formatCUP(entriesCUP)}
-          description={`${entriesToday.length} entrada(s) · equivalente CUP`}
+          description={`${entriesToday.length} entrada(s) · ${formatMoney(entriesUSD, "USD")} en USD`}
           icon={PackagePlus}
         />
         <StatCard
