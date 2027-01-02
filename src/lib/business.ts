@@ -573,10 +573,7 @@ export function commitSale(state: AppState, input: SaleInput): { state: AppState
           `Existencia física insuficiente para entregar ${product.name}: quedan ${current.stockPresentations} ${product.presentation}(s).`,
         );
       }
-    } else if (
-      !next.settings.allowNegativeStock &&
-      getAvailableStock(state, product.id) < line.quantity
-    ) {
+    } else if (getAvailableStock(state, product.id) < line.quantity) {
       throw new Error(
         `Stock disponible insuficiente para ${product.name}: quedan ${getAvailableStock(state, product.id)} ${product.presentation}(s) disponibles.`,
       );
@@ -885,7 +882,7 @@ export function registerSupplierPayment(
   }
   if (entry.status !== "confirmada") throw new Error("La entrada está anulada.");
   const amount = round2(input.amount);
-  if (amount <= 0 || amount > entry.balance) {
+  if (!Number.isFinite(amount) || amount <= 0 || amount > entry.balance) {
     throw new Error("El pago debe ser mayor que cero y no superar el saldo.");
   }
   requiredBox(next, input.boxId);
@@ -936,7 +933,7 @@ export function registerExpense(
   },
 ): AppState {
   if (!input.description.trim()) throw new Error("Describe el gasto.");
-  if (input.amount <= 0) throw new Error("El gasto debe ser mayor que cero.");
+  if (!Number.isFinite(input.amount) || input.amount <= 0) throw new Error("El gasto debe ser mayor que cero.");
   requiredBox(state, input.boxId);
   const amount = round2(input.amount);
   ensureCashAvailable(state, input.boxId, input.currency, amount);
@@ -988,7 +985,7 @@ export function registerManualCashMovement(
     createdBy: string;
   },
 ): AppState {
-  if (input.amount <= 0) throw new Error("El importe debe ser mayor que cero.");
+  if (!Number.isFinite(input.amount) || input.amount <= 0) throw new Error("El importe debe ser mayor que cero.");
   if (!input.description.trim()) throw new Error("Escribe el motivo del movimiento.");
   requiredBox(state, input.boxId);
   const amount = round2(input.amount);
@@ -1209,7 +1206,7 @@ export function registerSupplierAdvance(
 ): AppState {
   const supplier = state.suppliers.find((item) => item.id === input.supplierId);
   if (!supplier) throw new Error("Selecciona un proveedor.");
-  if (input.amount <= 0) throw new Error("El anticipo debe ser mayor que cero.");
+  if (!Number.isFinite(input.amount) || input.amount <= 0) throw new Error("El anticipo debe ser mayor que cero.");
   requiredBox(state, input.boxId);
   const amount = round2(input.amount);
   ensureCashAvailable(state, input.boxId, input.currency, amount);
