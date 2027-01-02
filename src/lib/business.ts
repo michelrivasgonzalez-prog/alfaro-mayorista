@@ -578,7 +578,7 @@ export function commitSale(state: AppState, input: SaleInput): { state: AppState
       (!next.settings.allowNegativeStock || getReservedQuantity(state, product.id) > 0)
     ) {
       throw new Error(
-        `Stock disponible insuficiente para ${product.name}: quedan ${getAvailableStock(state, product.id)} ${product.presentation}(s) disponibles.`,
+        `Stock insuficiente para ${product.name}: quedan ${getAvailableStock(state, product.id)} ${product.presentation}(s) disponibles.`,
       );
     }
     current.stockPresentations = round6(current.stockPresentations - line.quantity);
