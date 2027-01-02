@@ -46,6 +46,15 @@ function requiredBox(state: AppState, boxId: string) {
   return box;
 }
 
+function ensureCashAvailable(state: AppState, boxId: string, currency: Currency, amount: number): void {
+  const balance = getCashBalance(state, currency, boxId);
+  if (amount > balance) {
+    throw new Error(
+      `Saldo insuficiente en caja: hay ${round2(balance)} ${currency} y la salida requiere ${round2(amount)} ${currency}.`,
+    );
+  }
+}
+
 function rateFor(state: AppState, currency: Currency): number {
   if (currency === "CUP") return 1;
   if (state.currentRate <= 0) {
@@ -390,7 +399,10 @@ function applyEntryConfirmation(
   if (!Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount > entry.total) {
     throw new Error("El importe pagado debe estar entre cero y el total.");
   }
-  if (paidAmount > 0) requiredBox(next, input.boxId);
+  if (paidAmount > 0) {
+    requiredBox(next, input.boxId);
+    ensureCashAvailable(next, input.boxId, entry.currency, paidAmount);
+  }
   entry.paidAmount = paidAmount;
   entry.balance = round2(entry.total - paidAmount);
   entry.status = "confirmada";
@@ -877,6 +889,7 @@ export function registerSupplierPayment(
     throw new Error("El pago debe ser mayor que cero y no superar el saldo.");
   }
   requiredBox(next, input.boxId);
+  ensureCashAvailable(next, input.boxId, entry.currency, amount);
   entry.paidAmount = round2(entry.paidAmount + amount);
   entry.balance = round2(entry.balance - amount);
   const payment: SupplierPayment = {
@@ -925,6 +938,8 @@ export function registerExpense(
   if (!input.description.trim()) throw new Error("Describe el gasto.");
   if (input.amount <= 0) throw new Error("El gasto debe ser mayor que cero.");
   requiredBox(state, input.boxId);
+  const amount = round2(input.amount);
+  ensureCashAvailable(state, input.boxId, input.currency, amount);
   const exchangeRate = rateFor(state, input.currency);
   const next = clone(state);
   const expenseId = makeId("gas");
@@ -935,8 +950,8 @@ export function registerExpense(
     description: input.description.trim(),
     currency: input.currency,
     exchangeRate,
-    amount: round2(input.amount),
-    amountCUP: round6(input.amount * exchangeRate),
+    amount,
+    amountCUP: round6(amount * exchangeRate),
     boxId: input.boxId,
     createdBy: input.createdBy || LOCAL_USER,
     createdAt: nowISO(),
@@ -976,6 +991,8 @@ export function registerManualCashMovement(
   if (input.amount <= 0) throw new Error("El importe debe ser mayor que cero.");
   if (!input.description.trim()) throw new Error("Escribe el motivo del movimiento.");
   requiredBox(state, input.boxId);
+  const amount = round2(input.amount);
+  if (input.direction === "salida") ensureCashAvailable(state, input.boxId, input.currency, amount);
   const exchangeRate = rateFor(state, input.currency);
   const next = clone(state);
   next.cashMovements.push(
@@ -986,7 +1003,7 @@ export function registerManualCashMovement(
       exchangeRate,
       type: input.type,
       direction: input.direction,
-      amount: round2(input.amount),
+      amount,
       description: input.description.trim(),
       originType: "manual",
       originId: null,
@@ -1194,6 +1211,8 @@ export function registerSupplierAdvance(
   if (!supplier) throw new Error("Selecciona un proveedor.");
   if (input.amount <= 0) throw new Error("El anticipo debe ser mayor que cero.");
   requiredBox(state, input.boxId);
+  const amount = round2(input.amount);
+  ensureCashAvailable(state, input.boxId, input.currency, amount);
   const exchangeRate = rateFor(state, input.currency);
   const next = clone(state);
   const paymentId = makeId("pagsup");
@@ -1202,7 +1221,7 @@ export function registerSupplierAdvance(
     supplierId: supplier.id,
     date: input.date,
     currency: input.currency,
-    amount: round2(input.amount),
+    amount,
     boxId: input.boxId,
     allocations: [],
     notes: input.notes.trim() || "Anticipo sin asignar a una entrega.",
@@ -1219,7 +1238,7 @@ export function registerSupplierAdvance(
       type: "pago_proveedor",
       direction: "salida",
       amount: payment.amount,
-      description: `Anticipo a ${supplier.name}`,
+      description: `Anticipo a ${supplier.name}`
       originType: "proveedor",
       originId: paymentId,
       createdBy: input.createdBy || LOCAL_USER,
