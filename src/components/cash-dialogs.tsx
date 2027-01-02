@@ -1,3 +1,4 @@
+/* eslint-disable prettier/prettier -- Keep the mobile cash workflow JSX compact. */
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
