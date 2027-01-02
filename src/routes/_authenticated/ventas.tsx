@@ -38,7 +38,7 @@ function SalesPage() {
       .filter((sale) => sale.status === "confirmada")
       .filter((sale) => typeFilter === "todas" || sale.type === typeFilter)
       .filter((sale) => currencyFilter === "todas" || sale.currency === currencyFilter)
-      .filter((sale) => !query || sale.clientName.toLocaleLowerCase("es").includes(query) || sale.id.toLocaleLowerCase("es").includes(query) || sale.lines.some((line) => line.presentation.toLocaleLowerCase("es").includes(query)))
+      .filter((sale) => !query || sale.clientName.toLocaleLowerCase("es").includes(query) || sale.id.toLocaleLowerCase("es").includes(query) || sale.lines.some((line) => (line.productName ?? state.products.find((product) => product.id === line.productId)?.name ?? line.presentation).toLocaleLowerCase("es").includes(query)))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [state.sales, search, typeFilter, currencyFilter]);
   const today = todayISO();
@@ -91,6 +91,7 @@ function SalesPage() {
                   <div className="min-w-0">
                     <p className="truncate font-semibold">{sale.clientName}</p>
                     <p className="text-xs text-muted-foreground">{formatDate(sale.date)} · {sale.id.slice(-8)}</p>
+                    <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{sale.lines.map((line) => `${line.productName ?? state.products.find((product) => product.id === line.productId)?.name ?? "Producto"} × ${line.quantity} ${line.presentation}`).join(" · ")}</p>
                   </div>
                   <Badge variant="outline">{sale.type === "mayorista" ? "Mayorista" : "Detalle"}</Badge>
                 </div>
@@ -115,7 +116,8 @@ function SalesPage() {
                   {sales.map((sale) => (
                     <tr key={sale.id} className="border-t">
                       <td className="px-4 py-3 whitespace-nowrap">{formatDate(sale.date)}</td>
-                      <td className="px-4 py-3"><p className="font-medium">{sale.clientName}</p><p className="text-xs text-muted-foreground">{sale.id.slice(-8)} · {sale.lines.length} artículo(s)</p></td>
+                      <td className="px-4 py-3"><p className="font-medium">{sale.clientName}</p><p className="text-xs text-muted-foreground">{sale.id.slice(-8)} · {sale.lines.length} artículo(s)</p>
+                        <p className="mt-1 text-xs text-muted-foreground">{sale.lines.map((line) => `${line.productName ?? state.products.find((product) => product.id === line.productId)?.name ?? "Producto"} × ${line.quantity} ${line.presentation}`).join(" · ")}</p></td>
                       <td className="px-4 py-3"><Badge variant="outline">{sale.type === "mayorista" ? "Mayorista" : "Detalle"}</Badge></td>
                       <td className="px-4 py-3 text-right font-medium">{formatMoney(sale.total, sale.currency)}</td>
                       <td className="px-4 py-3 text-right">{formatMoney(sale.paidAmount, sale.currency)}</td>
