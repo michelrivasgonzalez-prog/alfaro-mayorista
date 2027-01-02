@@ -74,6 +74,7 @@ export interface GoodsEntry {
 
 export interface SaleLine {
   productId: string;
+  productName?: string;
   presentation: string;
   baseUnit: string;
   unitsPerPresentation: number;
