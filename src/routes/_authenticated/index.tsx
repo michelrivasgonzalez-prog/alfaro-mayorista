@@ -61,9 +61,7 @@ function DashboardPage() {
   const payables = getPayables(state);
   const receivables = getReceivables(state);
   const lowStock = getLowStockProducts(state);
-  const pendingOrders = state.orders.filter((order) =>
-    ["pendiente", "confirmado", "parcial"].includes(order.status),
-  );
+  const pendingOrders = state.orders.filter((order) => order.status === "pendiente");
   const recentSales = [...state.sales]
     .filter((sale) => sale.status === "confirmada")
     .sort((a, b) => b.date.localeCompare(a.date))
