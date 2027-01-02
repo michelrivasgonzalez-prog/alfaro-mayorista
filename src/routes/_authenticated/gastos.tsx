@@ -1,3 +1,4 @@
+/* eslint-disable prettier/prettier -- Keep the expense workflow compact. */
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, type FormEvent } from "react";
 import { Plus, ReceiptText } from "lucide-react";
