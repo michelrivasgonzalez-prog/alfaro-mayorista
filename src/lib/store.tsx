@@ -70,10 +70,7 @@ interface BusinessActions {
     date: string;
     createdBy: string;
   }) => Promise<string>;
-  updateOrderStatus: (
-    orderId: string,
-    status: Extract<OrderStatus, "cancelado">,
-  ) => Promise<void>;
+  updateOrderStatus: (orderId: string, status: Extract<OrderStatus, "cancelado">) => Promise<void>;
   registerClientPayment: (input: {
     clientId: string;
     saleId: string;
