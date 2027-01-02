@@ -1,7 +1,7 @@
 /* eslint-disable prettier/prettier -- Keep the order workflow compact and mobile-first. */
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, type FormEvent } from "react";
-import { Plus } from "lucide-react";
+import { ClipboardList, PackageCheck, Plus, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,10 +33,10 @@ function OrdersPage() {
       <Button onClick={() => setCreating(true)}><Plus /> Nuevo pedido</Button>
     </PageHeader>
     <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
-      <StatCard title="Total pedidos" value={String(orders.length)} />
-      <StatCard title="Pendientes" value={String(orders.filter(o => o.status === "pendiente").length)} />
-      <StatCard title="Con reserva activa" value={String(reserved)} />
-      <StatCard title="Productos reservados" value={String(state.products.filter(p => getReservedQuantity(state,p.id)>0).length)} />
+      <StatCard title="Total pedidos" value={String(orders.length)} icon={ClipboardList} />
+      <StatCard title="Pendientes" value={String(orders.filter(o => o.status === "pendiente").length)} icon={ClipboardList} />
+      <StatCard title="Con reserva activa" value={String(reserved)} icon={PackageCheck} />
+      <StatCard title="Productos reservados" value={String(state.products.filter(p => getReservedQuantity(state,p.id)>0).length)} icon={Truck} />
     </div>
     {orders.length ? <div className="space-y-3">{orders.map(order => <Card key={order.id}><CardContent className="space-y-3 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{order.clientName}</h2><Badge variant={order.status === "cancelado" ? "destructive" : "outline"}>{order.status}</Badge></div><p className="text-xs text-muted-foreground">{formatDate(order.date)} · {order.id.slice(-8)} · {order.currency} · {order.saleType}</p></div>
