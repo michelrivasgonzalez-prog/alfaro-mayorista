@@ -46,6 +46,7 @@ import {
 } from "./pending-operation";
 
 interface BusinessActions {
+  updateCatalog: (key: keyof BusinessCatalogs, values: string[]) => Promise<void>;
   addProduct: (input: ProductInput) => Promise<void>;
   updateProduct: (productId: string, input: ProductDetailsInput) => Promise<void>;
   setProductActive: (productId: string, active: boolean) => Promise<void>;
@@ -398,6 +399,16 @@ export function BusinessProvider({
   }
 
   const actions: BusinessActions = {
+    updateCatalog: async (key, values) => {
+      const normalized = values.map(value => value.trim()).filter(Boolean);
+      const keys = normalized.map(value => value.toLocaleLowerCase("es"));
+      if (!normalized.length) throw new Error("El catálogo debe conservar al menos una opción.");
+      if (new Set(keys).size !== keys.length) throw new Error("No se permiten opciones duplicadas.");
+      await update(current => ({
+        ...current,
+        settings: { ...current.settings, [key]: normalized },
+      }), "catalogo_actualizado", key);
+    },
     addProduct: async (input) => update((current) => addProduct(current, input), "producto_creado"),
     updateProduct: async (productId, input) =>
       update(
