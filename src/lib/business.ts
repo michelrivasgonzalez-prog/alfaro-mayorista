@@ -570,7 +570,7 @@ export function commitSale(state: AppState, input: SaleInput): { state: AppState
       if (
         !linkedOrder ||
         !reservedLine ||
-        !["confirmado", "parcial"].includes(linkedOrder.status)
+        !["pendiente", "confirmado", "parcial"].includes(linkedOrder.status)
       ) {
         throw new Error("El pedido no tiene una reserva activa para este producto.");
       }
@@ -638,7 +638,8 @@ export function commitSale(state: AppState, input: SaleInput): { state: AppState
       orderLine.deliveredQuantity = round6(orderLine.deliveredQuantity + line.quantity);
     }
     const fullyDelivered = order.lines.every((line) => line.deliveredQuantity >= line.quantity);
-    order.status = fullyDelivered ? "entregado" : "parcial";
+    // A partial conversion keeps the remaining quantity reserved in a pending order.
+    order.status = fullyDelivered ? "entregado" : "pendiente";
     order.saleIds.push(saleId);
   }
   const sale: Sale = {
@@ -711,6 +712,12 @@ export function commitOrder(state: AppState, input: OrderInput): { state: AppSta
     const product = requiredProduct(state, line.productId);
     if (!product.active) throw new Error(`${product.name} está inactivo.`);
     validateQuantity(product, line.quantity);
+    const available = getAvailableStock(state, product.id);
+    if (available < line.quantity) {
+      throw new Error(
+        `Stock insuficiente para reservar ${product.name}: quedan ${available} ${product.presentation}(s) disponibles.`,
+      );
+    }
     if (!Number.isFinite(line.unitPrice) || line.unitPrice < 0) {
       throw new Error("El precio no puede ser negativo ni inválido.");
     }
@@ -743,32 +750,16 @@ export function commitOrder(state: AppState, input: OrderInput): { state: AppSta
 export function updateOrderStatus(
   state: AppState,
   orderId: string,
-  status: Extract<OrderStatus, "confirmado" | "cancelado">,
+  status: Extract<OrderStatus, "cancelado">,
 ): AppState {
   const next = clone(state);
   const order = next.orders.find((item) => item.id === orderId);
   if (!order) throw new Error("El pedido no existe.");
-  if (status === "confirmado") {
-    if (order.status !== "pendiente") {
-      throw new Error("Solo se puede confirmar un pedido pendiente.");
-    }
-    for (const line of order.lines) {
-      const product = requiredProduct(state, line.productId);
-      if (!product.active) throw new Error(`${product.name} está inactivo.`);
-      const available = getAvailableStock(state, product.id);
-      if (available < line.quantity) {
-        throw new Error(
-          `No hay existencias disponibles suficientes de ${product.name}: ${available} ${product.presentation}(s) disponibles.`,
-        );
-      }
-    }
-  } else {
-    if (order.status === "entregado" || order.status === "cancelado") {
-      throw new Error("Este pedido ya no se puede cancelar.");
-    }
-    // Al cancelar un pedido parcial se conserva el historial entregado y se libera
-    // únicamente la cantidad que todavía estaba reservada.
+  if (order.status === "entregado" || order.status === "cancelado") {
+    throw new Error("Este pedido ya no se puede cancelar.");
   }
+  // Cancelling releases only the outstanding reservation. Delivered quantities
+  // remain as physical stock-outs and linked sales are preserved.
   order.status = status;
   return next;
 }
@@ -787,8 +778,8 @@ export function deliverOrder(
 ): { state: AppState; id: string } {
   const order = state.orders.find((item) => item.id === input.orderId);
   if (!order) throw new Error("El pedido no existe.");
-  if (order.status !== "confirmado" && order.status !== "parcial") {
-    throw new Error("Solo se pueden entregar pedidos confirmados con reserva activa.");
+  if (!["pendiente", "confirmado", "parcial"].includes(order.status)) {
+    throw new Error("Solo se pueden convertir pedidos pendientes con reserva activa.");
   }
   const lines = order.lines.flatMap((line) => {
     const quantity = input.quantities[line.productId] ?? 0;
@@ -1193,11 +1184,11 @@ export function getOrderRemaining(order: Order, productId: string): number {
   return line ? round6(line.quantity - line.deliveredQuantity) : 0;
 }
 
-/** Cantidad reservada por pedidos confirmados/parciales; no es una salida física. */
+/** Pending orders reserve stock immediately; legacy confirmed/partial orders remain supported. */
 export function getReservedQuantity(state: AppState, productId: string): number {
   return round6(
     state.orders
-      .filter((order) => order.status === "confirmado" || order.status === "parcial")
+      .filter((order) => ["pendiente", "confirmado", "parcial"].includes(order.status))
       .reduce((sum, order) => sum + getOrderRemaining(order, productId), 0),
   );
 }
@@ -1327,9 +1318,7 @@ export function getCashCloseSummary(
 
   const movements = state.cashMovements.filter(
     (movement) =>
-      movement.boxId === boxId &&
-      movement.currency === currency &&
-      !movement.reversedBy,
+      movement.boxId === boxId && movement.currency === currency && !movement.reversedBy,
   );
   const before = movements.filter((movement) => movement.date.slice(0, 10) < date);
   const daily = movements.filter((movement) => movement.date.slice(0, 10) === date);
@@ -1352,10 +1341,7 @@ export function getCashCloseSummary(
   );
   const expectedClosing = round2(openingBalance + inflows - outflows);
   const latestCount = state.cashCounts
-    .filter(
-      (count) =>
-        count.boxId === boxId && count.currency === currency && count.date === date,
-    )
+    .filter((count) => count.boxId === boxId && count.currency === currency && count.date === date)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 
   return {
@@ -1367,9 +1353,7 @@ export function getCashCloseSummary(
     outflows,
     expectedClosing,
     physicalAmount: latestCount?.physicalAmount ?? null,
-    difference: latestCount
-      ? round2(latestCount.physicalAmount - expectedClosing)
-      : null,
+    difference: latestCount ? round2(latestCount.physicalAmount - expectedClosing) : null,
     movementCount: daily.length,
   };
 }
