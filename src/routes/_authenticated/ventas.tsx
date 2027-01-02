@@ -12,6 +12,7 @@ import { SaleDialog } from "@/components/sale-dialog";
 import { ClientPaymentDialog } from "@/components/payment-dialogs";
 import { formatDate, formatMoney, todayISO } from "@/lib/format";
 import { useBusiness } from "@/lib/store";
+import { getAvailableStock, getReservedQuantity } from "@/lib/business";
 
 export const Route = createFileRoute("/_authenticated/ventas")({
   head: () => ({

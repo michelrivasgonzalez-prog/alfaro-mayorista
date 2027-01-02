@@ -10,6 +10,7 @@ import {
   getPayables,
   getUnallocatedSupplierAdvance,
   saveEntryDraft,
+  registerManualCashMovement,
   type EntryDraftInput,
 } from "@/lib/business";
 import { createEmptyState, DEFAULT_BOX_ID } from "@/lib/demo-data";
@@ -45,6 +46,19 @@ function fixture(): { state: AppState; supplier: Supplier; product: Product } {
   state.suppliers.push(supplier);
   state.products.push(product);
   return { state, supplier, product };
+}
+
+function funded(state: AppState, currency: "CUP" | "USD", amount: number): AppState {
+  return registerManualCashMovement(state, {
+    date: "2026-12-29",
+    type: "apertura",
+    direction: "entrada",
+    currency,
+    amount,
+    boxId: DEFAULT_BOX_ID,
+    description: "Fondo de prueba",
+    createdBy: "pruebas@alfaro.local",
+  });
 }
 
 function entryInput(overrides: Partial<EntryDraftInput> = {}): EntryDraftInput {
@@ -103,7 +117,7 @@ describe("Entradas de mercancía", () => {
 
   it("registra un solo pago y separa el saldo pendiente al confirmar", () => {
     const { state } = fixture();
-    const result = commitEntry(state, {
+    const result = commitEntry(funded(state, "CUP", 100000), {
       ...entryInput(),
       paidAmount: 12000,
       boxId: DEFAULT_BOX_ID,
@@ -116,14 +130,14 @@ describe("Entradas de mercancía", () => {
     expect(result.state.supplierPayments[0]?.allocations).toEqual([
       { documentId: result.id, amount: 12000 },
     ]);
-    expect(result.state.cashMovements).toHaveLength(1);
-    expect(getCashBalance(result.state, "CUP")).toBe(-12000);
+    expect(result.state.cashMovements).toHaveLength(2);
+    expect(getCashBalance(result.state, "CUP")).toBe(88000);
     expect(getPayables(result.state).CUP).toBe(18000);
   });
 
   it("mantiene USD y CUP independientes y usa la tasa solo para el costo informativo", () => {
     const { state } = fixture();
-    const result = commitEntry(state, {
+    const result = commitEntry(funded(state, "USD", 100), {
       ...entryInput({
         currency: "USD",
         lines: [{ productId: "prod-1", quantity: 2, unitCost: 50 }],
@@ -135,13 +149,13 @@ describe("Entradas de mercancía", () => {
     expect(result.state.entries[0]?.lines[0]?.unitCostCUP).toBe(20000);
     expect(result.state.entries[0]?.balance).toBe(75);
     expect(getPayables(result.state)).toEqual({ CUP: 0, USD: 75 });
-    expect(getCashBalance(result.state, "USD")).toBe(-25);
+    expect(getCashBalance(result.state, "USD")).toBe(75);
     expect(getCashBalance(result.state, "CUP")).toBe(0);
   });
 
   it("anula con motivo, revierte inventario y convierte lo pagado en anticipo sin mover caja", () => {
     const { state } = fixture();
-    const confirmed = commitEntry(state, {
+    const confirmed = commitEntry(funded(state, "CUP", 100000), {
       ...entryInput(),
       paidAmount: 12000,
       boxId: DEFAULT_BOX_ID,
@@ -173,7 +187,7 @@ describe("Entradas de mercancía", () => {
     expect(result.products[0]?.stockPresentations).toBe(11);
     // La anulación revierte stock, pero no reescribe el costo medio aplicado a operaciones posteriores.
     expect(result.products[0]?.averageCostCUP).toBe(second.state.products[0]?.averageCostCUP);
-    expect(result.cashMovements).toHaveLength(1);
+    expect(result.cashMovements).toHaveLength(2);
     expect(getUnallocatedSupplierAdvance(result, remainingPayment)).toBe(12000);
 
     const allocated = allocateSupplierAdvance(result, {
@@ -181,7 +195,7 @@ describe("Entradas de mercancía", () => {
       entryId: second.id,
       amount: 5000,
     });
-    expect(allocated.cashMovements).toHaveLength(1);
+    expect(allocated.cashMovements).toHaveLength(2);
     expect(allocated.entries.find((entry) => entry.id === second.id)?.paidAmount).toBe(5000);
     expect(
       getUnallocatedSupplierAdvance(allocated, allocated.supplierPayments[0] ?? remainingPayment),

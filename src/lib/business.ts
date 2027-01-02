@@ -46,6 +46,20 @@ function requiredBox(state: AppState, boxId: string) {
   return box;
 }
 
+function ensureCashAvailable(
+  state: AppState,
+  boxId: string,
+  currency: Currency,
+  amount: number,
+): void {
+  const balance = getCashBalance(state, currency, boxId);
+  if (amount > balance) {
+    throw new Error(
+      `Saldo insuficiente en caja: hay ${round2(balance)} ${currency} y la salida requiere ${round2(amount)} ${currency}.`,
+    );
+  }
+}
+
 function rateFor(state: AppState, currency: Currency): number {
   if (currency === "CUP") return 1;
   if (state.currentRate <= 0) {
@@ -390,7 +404,10 @@ function applyEntryConfirmation(
   if (!Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount > entry.total) {
     throw new Error("El importe pagado debe estar entre cero y el total.");
   }
-  if (paidAmount > 0) requiredBox(next, input.boxId);
+  if (paidAmount > 0) {
+    requiredBox(next, input.boxId);
+    ensureCashAvailable(next, input.boxId, entry.currency, paidAmount);
+  }
   entry.paidAmount = paidAmount;
   entry.balance = round2(entry.total - paidAmount);
   entry.status = "confirmada";
@@ -544,9 +561,33 @@ export function commitSale(state: AppState, input: SaleInput): { state: AppState
     }
     const current = next.products.find((item) => item.id === product.id);
     if (!current) throw new Error("El producto no existe.");
-    if (!next.settings.allowNegativeStock && current.stockPresentations < line.quantity) {
+    if (input.orderId) {
+      const linkedOrder = state.orders.find((item) => item.id === input.orderId);
+      const reservedLine = linkedOrder?.lines.find((item) => item.productId === product.id);
+      const remainingReserved = reservedLine
+        ? round6(reservedLine.quantity - reservedLine.deliveredQuantity)
+        : 0;
+      if (
+        !linkedOrder ||
+        !reservedLine ||
+        !["confirmado", "parcial"].includes(linkedOrder.status)
+      ) {
+        throw new Error("El pedido no tiene una reserva activa para este producto.");
+      }
+      if (line.quantity > remainingReserved) {
+        throw new Error("La entrega supera la cantidad reservada pendiente del pedido.");
+      }
+      if (!next.settings.allowNegativeStock && current.stockPresentations < line.quantity) {
+        throw new Error(
+          `Existencia física insuficiente para entregar ${product.name}: quedan ${current.stockPresentations} ${product.presentation}(s).`,
+        );
+      }
+    } else if (
+      getAvailableStock(state, product.id) < line.quantity &&
+      (!next.settings.allowNegativeStock || getReservedQuantity(state, product.id) > 0)
+    ) {
       throw new Error(
-        `Stock insuficiente para ${product.name}: quedan ${current.stockPresentations} ${product.presentation}(s).`,
+        `Stock insuficiente para ${product.name}: quedan ${getAvailableStock(state, product.id)} ${product.presentation}(s) disponibles.`,
       );
     }
     current.stockPresentations = round6(current.stockPresentations - line.quantity);
@@ -668,8 +709,11 @@ export function commitOrder(state: AppState, input: OrderInput): { state: AppSta
   const orderId = makeId("ped");
   const lines = input.lines.map((line) => {
     const product = requiredProduct(state, line.productId);
+    if (!product.active) throw new Error(`${product.name} está inactivo.`);
     validateQuantity(product, line.quantity);
-    if (line.unitPrice < 0) throw new Error("El precio no puede ser negativo.");
+    if (!Number.isFinite(line.unitPrice) || line.unitPrice < 0) {
+      throw new Error("El precio no puede ser negativo ni inválido.");
+    }
     return {
       productId: product.id,
       quantity: line.quantity,
@@ -704,8 +748,26 @@ export function updateOrderStatus(
   const next = clone(state);
   const order = next.orders.find((item) => item.id === orderId);
   if (!order) throw new Error("El pedido no existe.");
-  if (order.status === "entregado" || order.status === "parcial") {
-    throw new Error("Un pedido con entregas no puede cambiar a ese estado.");
+  if (status === "confirmado") {
+    if (order.status !== "pendiente") {
+      throw new Error("Solo se puede confirmar un pedido pendiente.");
+    }
+    for (const line of order.lines) {
+      const product = requiredProduct(state, line.productId);
+      if (!product.active) throw new Error(`${product.name} está inactivo.`);
+      const available = getAvailableStock(state, product.id);
+      if (available < line.quantity) {
+        throw new Error(
+          `No hay existencias disponibles suficientes de ${product.name}: ${available} ${product.presentation}(s) disponibles.`,
+        );
+      }
+    }
+  } else {
+    if (order.status === "entregado" || order.status === "cancelado") {
+      throw new Error("Este pedido ya no se puede cancelar.");
+    }
+    // Al cancelar un pedido parcial se conserva el historial entregado y se libera
+    // únicamente la cantidad que todavía estaba reservada.
   }
   order.status = status;
   return next;
@@ -725,6 +787,9 @@ export function deliverOrder(
 ): { state: AppState; id: string } {
   const order = state.orders.find((item) => item.id === input.orderId);
   if (!order) throw new Error("El pedido no existe.");
+  if (order.status !== "confirmado" && order.status !== "parcial") {
+    throw new Error("Solo se pueden entregar pedidos confirmados con reserva activa.");
+  }
   const lines = order.lines.flatMap((line) => {
     const quantity = input.quantities[line.productId] ?? 0;
     if (quantity <= 0) return [];
@@ -829,10 +894,11 @@ export function registerSupplierPayment(
   }
   if (entry.status !== "confirmada") throw new Error("La entrada está anulada.");
   const amount = round2(input.amount);
-  if (amount <= 0 || amount > entry.balance) {
+  if (!Number.isFinite(amount) || amount <= 0 || amount > entry.balance) {
     throw new Error("El pago debe ser mayor que cero y no superar el saldo.");
   }
   requiredBox(next, input.boxId);
+  ensureCashAvailable(next, input.boxId, entry.currency, amount);
   entry.paidAmount = round2(entry.paidAmount + amount);
   entry.balance = round2(entry.balance - amount);
   const payment: SupplierPayment = {
@@ -879,8 +945,12 @@ export function registerExpense(
   },
 ): AppState {
   if (!input.description.trim()) throw new Error("Describe el gasto.");
-  if (input.amount <= 0) throw new Error("El gasto debe ser mayor que cero.");
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    throw new Error("El gasto debe ser mayor que cero.");
+  }
   requiredBox(state, input.boxId);
+  const amount = round2(input.amount);
+  ensureCashAvailable(state, input.boxId, input.currency, amount);
   const exchangeRate = rateFor(state, input.currency);
   const next = clone(state);
   const expenseId = makeId("gas");
@@ -891,8 +961,8 @@ export function registerExpense(
     description: input.description.trim(),
     currency: input.currency,
     exchangeRate,
-    amount: round2(input.amount),
-    amountCUP: round6(input.amount * exchangeRate),
+    amount,
+    amountCUP: round6(amount * exchangeRate),
     boxId: input.boxId,
     createdBy: input.createdBy || LOCAL_USER,
     createdAt: nowISO(),
@@ -929,9 +999,13 @@ export function registerManualCashMovement(
     createdBy: string;
   },
 ): AppState {
-  if (input.amount <= 0) throw new Error("El importe debe ser mayor que cero.");
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    throw new Error("El importe debe ser mayor que cero.");
+  }
   if (!input.description.trim()) throw new Error("Escribe el motivo del movimiento.");
   requiredBox(state, input.boxId);
+  const amount = round2(input.amount);
+  if (input.direction === "salida") ensureCashAvailable(state, input.boxId, input.currency, amount);
   const exchangeRate = rateFor(state, input.currency);
   const next = clone(state);
   next.cashMovements.push(
@@ -942,7 +1016,7 @@ export function registerManualCashMovement(
       exchangeRate,
       type: input.type,
       direction: input.direction,
-      amount: round2(input.amount),
+      amount,
       description: input.description.trim(),
       originType: "manual",
       originId: null,
@@ -1089,7 +1163,8 @@ export function getPayables(state: AppState): Record<Currency, number> {
 
 export function getLowStockProducts(state: AppState): Product[] {
   return state.products.filter(
-    (product) => product.active && product.stockPresentations <= product.minStockPresentations,
+    (product) =>
+      product.active && getAvailableStock(state, product.id) <= product.minStockPresentations,
   );
 }
 
@@ -1118,6 +1193,22 @@ export function getOrderRemaining(order: Order, productId: string): number {
   return line ? round6(line.quantity - line.deliveredQuantity) : 0;
 }
 
+/** Cantidad reservada por pedidos confirmados/parciales; no es una salida física. */
+export function getReservedQuantity(state: AppState, productId: string): number {
+  return round6(
+    state.orders
+      .filter((order) => order.status === "confirmado" || order.status === "parcial")
+      .reduce((sum, order) => sum + getOrderRemaining(order, productId), 0),
+  );
+}
+
+/** Existencia que puede comprometerse en nuevas ventas o confirmaciones. */
+export function getAvailableStock(state: AppState, productId: string): number {
+  const product = state.products.find((item) => item.id === productId);
+  if (!product) return 0;
+  return round6(product.stockPresentations - getReservedQuantity(state, productId));
+}
+
 export function registerSupplierAdvance(
   state: AppState,
   input: {
@@ -1132,8 +1223,12 @@ export function registerSupplierAdvance(
 ): AppState {
   const supplier = state.suppliers.find((item) => item.id === input.supplierId);
   if (!supplier) throw new Error("Selecciona un proveedor.");
-  if (input.amount <= 0) throw new Error("El anticipo debe ser mayor que cero.");
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    throw new Error("El anticipo debe ser mayor que cero.");
+  }
   requiredBox(state, input.boxId);
+  const amount = round2(input.amount);
+  ensureCashAvailable(state, input.boxId, input.currency, amount);
   const exchangeRate = rateFor(state, input.currency);
   const next = clone(state);
   const paymentId = makeId("pagsup");
@@ -1142,7 +1237,7 @@ export function registerSupplierAdvance(
     supplierId: supplier.id,
     date: input.date,
     currency: input.currency,
-    amount: round2(input.amount),
+    amount,
     boxId: input.boxId,
     allocations: [],
     notes: input.notes.trim() || "Anticipo sin asignar a una entrega.",

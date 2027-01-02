@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageHeader, TableShell } from "@/components/common";
 import { ProductDialog } from "@/components/product-dialog";
 import { formatCUP, formatNumber } from "@/lib/format";
+import { getAvailableStock, getReservedQuantity } from "@/lib/business";
 import { useBusiness } from "@/lib/store";
 
 interface InventorySearch {
@@ -140,7 +141,7 @@ function InventoryPage() {
                   </Badge>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-muted/50 p-2 text-sm">
-                  <div><p className="text-xs text-muted-foreground">Existencia</p><p className="font-semibold">{formatNumber(product.stockPresentations)} {product.presentation}(s)</p><p className="text-xs text-muted-foreground">{formatNumber(product.stockPresentations * product.unitsPerPresentation)} {product.baseUnit}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Existencia física</p><p className="font-semibold">{formatNumber(product.stockPresentations)} {product.presentation}(s)</p><p className="text-xs text-muted-foreground">Reservado: {formatNumber(getReservedQuantity(state, product.id))} · Disponible: {formatNumber(getAvailableStock(state, product.id))}</p></div>
                   <div><p className="text-xs text-muted-foreground">Costo promedio</p><p className="font-semibold">{formatCUP(product.averageCostCUP)}</p></div>
                   <div><p className="text-xs text-muted-foreground">Precio mayorista</p><p className="font-medium">{formatCUP(product.priceWholesaleCUP)}</p></div>
                   <div><p className="text-xs text-muted-foreground">Proveedor</p><p className="truncate font-medium">{supplier?.name ?? "—"}</p></div>
@@ -175,7 +176,9 @@ function InventoryPage() {
             <tbody>
               {products.map((product) => {
                 const supplier = state.suppliers.find((item) => item.id === product.supplierId);
-                const low = product.stockPresentations <= product.minStockPresentations;
+                const available = getAvailableStock(state, product.id);
+                const reserved = getReservedQuantity(state, product.id);
+                const low = available <= product.minStockPresentations;
                 return (
                   <tr key={product.id} className="border-t align-top">
                     <td className="px-4 py-3">
@@ -196,11 +199,13 @@ function InventoryPage() {
                             : "bg-success text-success-foreground"
                         }
                       >
-                        {formatNumber(product.stockPresentations)} {product.presentation}(s)
+                        {formatNumber(available)} disponibles
                       </Badge>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {formatNumber(product.stockPresentations * product.unitsPerPresentation)}{" "}
-                        {product.baseUnit}
+                        Físico: {formatNumber(product.stockPresentations)} · Reservado: {formatNumber(reserved)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatNumber(product.stockPresentations * product.unitsPerPresentation)} {product.baseUnit}
                       </p>
                     </td>
                     <td className="px-4 py-3 text-right">{formatCUP(product.averageCostCUP)}</td>
