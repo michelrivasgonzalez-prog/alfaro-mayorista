@@ -46,7 +46,12 @@ function requiredBox(state: AppState, boxId: string) {
   return box;
 }
 
-function ensureCashAvailable(state: AppState, boxId: string, currency: Currency, amount: number): void {
+function ensureCashAvailable(
+  state: AppState,
+  boxId: string,
+  currency: Currency,
+  amount: number,
+): void {
   const balance = getCashBalance(state, currency, boxId);
   if (amount > balance) {
     throw new Error(
@@ -562,7 +567,11 @@ export function commitSale(state: AppState, input: SaleInput): { state: AppState
       const remainingReserved = reservedLine
         ? round6(reservedLine.quantity - reservedLine.deliveredQuantity)
         : 0;
-      if (!linkedOrder || !reservedLine || !["confirmado", "parcial"].includes(linkedOrder.status)) {
+      if (
+        !linkedOrder ||
+        !reservedLine ||
+        !["confirmado", "parcial"].includes(linkedOrder.status)
+      ) {
         throw new Error("El pedido no tiene una reserva activa para este producto.");
       }
       if (line.quantity > remainingReserved) {
@@ -936,7 +945,9 @@ export function registerExpense(
   },
 ): AppState {
   if (!input.description.trim()) throw new Error("Describe el gasto.");
-  if (!Number.isFinite(input.amount) || input.amount <= 0) throw new Error("El gasto debe ser mayor que cero.");
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    throw new Error("El gasto debe ser mayor que cero.");
+  }
   requiredBox(state, input.boxId);
   const amount = round2(input.amount);
   ensureCashAvailable(state, input.boxId, input.currency, amount);
@@ -988,7 +999,9 @@ export function registerManualCashMovement(
     createdBy: string;
   },
 ): AppState {
-  if (!Number.isFinite(input.amount) || input.amount <= 0) throw new Error("El importe debe ser mayor que cero.");
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    throw new Error("El importe debe ser mayor que cero.");
+  }
   if (!input.description.trim()) throw new Error("Escribe el motivo del movimiento.");
   requiredBox(state, input.boxId);
   const amount = round2(input.amount);
@@ -1150,7 +1163,8 @@ export function getPayables(state: AppState): Record<Currency, number> {
 
 export function getLowStockProducts(state: AppState): Product[] {
   return state.products.filter(
-    (product) => product.active && getAvailableStock(state, product.id) <= product.minStockPresentations,
+    (product) =>
+      product.active && getAvailableStock(state, product.id) <= product.minStockPresentations,
   );
 }
 
@@ -1209,7 +1223,9 @@ export function registerSupplierAdvance(
 ): AppState {
   const supplier = state.suppliers.find((item) => item.id === input.supplierId);
   if (!supplier) throw new Error("Selecciona un proveedor.");
-  if (!Number.isFinite(input.amount) || input.amount <= 0) throw new Error("El anticipo debe ser mayor que cero.");
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    throw new Error("El anticipo debe ser mayor que cero.");
+  }
   requiredBox(state, input.boxId);
   const amount = round2(input.amount);
   ensureCashAvailable(state, input.boxId, input.currency, amount);
