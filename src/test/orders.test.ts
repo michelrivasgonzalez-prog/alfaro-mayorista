@@ -88,7 +88,7 @@ describe("Pedidos y reservas de inventario", () => {
       lines: [{ productId: product.id, quantity: 5, unitPrice: 4000 }],
     };
     // Cinco unidades no están disponibles: seis de las diez están reservadas.
-    expect(() => commitSale(confirmed, sale)).toThrow("Stock disponible insuficiente");
+    expect(() => commitSale(confirmed, sale)).toThrow("Stock insuficiente");
 
     const delivered = deliverOrder(confirmed, {
       orderId: created.id,
