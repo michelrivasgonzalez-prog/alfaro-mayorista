@@ -74,6 +74,10 @@ export interface GoodsEntry {
 
 export interface SaleLine {
   productId: string;
+  presentation: string;
+  baseUnit: string;
+  unitsPerPresentation: number;
+  baseQuantity: number;
   quantity: number;
   unitPrice: number;
   unitCostCUP: number;
@@ -224,6 +228,7 @@ export interface ExchangeRate {
   rate: number;
   date: string;
   notes: string;
+  createdBy: string;
   createdAt: string;
 }
 

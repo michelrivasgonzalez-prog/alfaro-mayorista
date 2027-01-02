@@ -111,11 +111,26 @@ export function addProduct(state: AppState, input: ProductInput): AppState {
       product.presentation.trim().toLocaleLowerCase("es") === presentation.toLocaleLowerCase("es"),
   );
   if (duplicate) throw new Error("Ya existe ese producto con la misma presentación.");
-  if (input.unitsPerPresentation <= 0) {
+  if (!Number.isFinite(input.unitsPerPresentation) || input.unitsPerPresentation <= 0) {
     throw new Error("La equivalencia base debe ser mayor que cero.");
   }
-  if (input.openingStock < 0 || input.averageCostCUP < 0) {
+  if (
+    !Number.isFinite(input.openingStock) ||
+    !Number.isFinite(input.averageCostCUP) ||
+    input.openingStock < 0 ||
+    input.averageCostCUP < 0
+  ) {
     throw new Error("El stock y el costo no pueden ser negativos.");
+  }
+  if (
+    !Number.isFinite(input.priceWholesaleCUP) ||
+    input.priceWholesaleCUP < 0 ||
+    (input.priceRetailCUP !== null &&
+      (!Number.isFinite(input.priceRetailCUP) || input.priceRetailCUP < 0)) ||
+    !Number.isFinite(input.minStockPresentations) ||
+    input.minStockPresentations < 0
+  ) {
+    throw new Error("Revisa los precios y el stock mínimo.");
   }
   if (!input.allowFraction && !Number.isInteger(input.openingStock)) {
     throw new Error("El stock inicial debe ser una presentación completa.");
@@ -139,6 +154,67 @@ export function addProduct(state: AppState, input: ProductInput): AppState {
     createdAt: nowISO(),
   };
   next.products.push(product);
+  return next;
+}
+
+export type ProductDetailsInput = Omit<ProductInput, "openingStock" | "averageCostCUP">;
+
+export function updateProduct(
+  state: AppState,
+  productId: string,
+  input: ProductDetailsInput,
+): AppState {
+  const current = state.products.find((item) => item.id === productId);
+  if (!current) throw new Error("El producto no existe.");
+  if (!input.name.trim()) throw new Error("Escribe el nombre del producto.");
+  const presentation = input.presentation.trim() || "unidad";
+  const duplicate = state.products.some(
+    (product) =>
+      product.id !== productId &&
+      product.active &&
+      product.name.trim().toLocaleLowerCase("es") === input.name.trim().toLocaleLowerCase("es") &&
+      product.presentation.trim().toLocaleLowerCase("es") === presentation.toLocaleLowerCase("es"),
+  );
+  if (duplicate) throw new Error("Ya existe ese producto con la misma presentación.");
+  if (!Number.isFinite(input.unitsPerPresentation) || input.unitsPerPresentation <= 0) {
+    throw new Error("La equivalencia base debe ser mayor que cero.");
+  }
+  if (
+    !Number.isFinite(input.priceWholesaleCUP) ||
+    input.priceWholesaleCUP < 0 ||
+    (input.priceRetailCUP !== null &&
+      (!Number.isFinite(input.priceRetailCUP) || input.priceRetailCUP < 0)) ||
+    !Number.isFinite(input.minStockPresentations) ||
+    input.minStockPresentations < 0
+  ) {
+    throw new Error("Revisa los precios y el stock mínimo.");
+  }
+  if (!input.allowFraction && !Number.isInteger(current.stockPresentations)) {
+    throw new Error("No puedes prohibir fracciones mientras el stock actual sea fraccionado.");
+  }
+  const next = clone(state);
+  const product = next.products.find((item) => item.id === productId);
+  if (!product) throw new Error("El producto no existe.");
+  Object.assign(product, {
+    name: input.name.trim(),
+    category: input.category.trim() || "Sin categoría",
+    presentation,
+    baseUnit: input.baseUnit.trim() || "unidad",
+    unitsPerPresentation: input.unitsPerPresentation,
+    allowFraction: input.allowFraction,
+    priceWholesaleCUP: input.priceWholesaleCUP,
+    priceRetailCUP: input.priceRetailCUP,
+    supplierId: input.supplierId,
+    minStockPresentations: input.minStockPresentations,
+  });
+  return next;
+}
+
+export function setProductActive(state: AppState, productId: string, active: boolean): AppState {
+  const next = clone(state);
+  const product = next.products.find((item) => item.id === productId);
+  if (!product) throw new Error("El producto no existe.");
+  product.active = active;
   return next;
 }
 
@@ -239,7 +315,7 @@ function prepareEntry(state: AppState, input: EntryDraftInput, confirming: boole
       baseQuantity: round6(line.quantity * product.unitsPerPresentation),
       quantity: line.quantity,
       unitCost: round2(line.unitCost),
-      unitCostCUP: exchangeRate > 0 ? round2(line.unitCost * exchangeRate) : 0,
+      unitCostCUP: exchangeRate > 0 ? round6(line.unitCost * exchangeRate) : 0,
       total: round2(line.quantity * line.unitCost),
     };
   });
@@ -302,7 +378,7 @@ function applyEntryConfirmation(
   for (const line of entry.lines) {
     const product = requiredProduct(next, line.productId);
     validateQuantity(product, line.quantity);
-    line.unitCostCUP = round2(line.unitCost * exchangeRate);
+    line.unitCostCUP = round6(line.unitCost * exchangeRate);
     const oldValue = product.stockPresentations * product.averageCostCUP;
     const newValue = line.quantity * line.unitCostCUP;
     const newStock = round6(product.stockPresentations + line.quantity);
@@ -418,10 +494,8 @@ export function annulEntry(
         `No se puede anular: ${product.name} ya no tiene suficientes existencias para revertir la entrada.`,
       );
     }
-    const oldValue = product.stockPresentations * product.averageCostCUP;
-    const reversedValue = line.quantity * line.unitCostCUP;
-    product.averageCostCUP =
-      remaining > 0 ? Math.max(0, round6((oldValue - reversedValue) / remaining)) : 0;
+    // La anulación retira existencias, pero no reescribe el costo medio que ya se aplicó
+    // a ventas posteriores. Mantenerlo evita alterar retrospectivamente esos resultados.
     product.stockPresentations = remaining;
   }
   entry.annulledBalance = entry.balance;
@@ -444,6 +518,7 @@ export interface SaleInput {
   orderId: string | null;
   createdBy: string;
   lines: Array<{ productId: string; quantity: number; unitPrice: number }>;
+  clientName?: string;
 }
 
 export function commitSale(state: AppState, input: SaleInput): { state: AppState; id: string } {
@@ -459,7 +534,9 @@ export function commitSale(state: AppState, input: SaleInput): { state: AppState
   const lines = input.lines.map((line) => {
     const product = requiredProduct(state, line.productId);
     validateQuantity(product, line.quantity);
-    if (line.unitPrice < 0) throw new Error("El precio no puede ser negativo.");
+    if (!Number.isFinite(line.unitPrice) || line.unitPrice < 0) {
+      throw new Error("El precio no puede ser negativo.");
+    }
     const current = next.products.find((item) => item.id === product.id);
     if (!current) throw new Error("El producto no existe.");
     if (!next.settings.allowNegativeStock && current.stockPresentations < line.quantity) {
@@ -467,13 +544,17 @@ export function commitSale(state: AppState, input: SaleInput): { state: AppState
         `Stock insuficiente para ${product.name}: quedan ${current.stockPresentations} ${product.presentation}(s).`,
       );
     }
-    current.stockPresentations = round2(current.stockPresentations - line.quantity);
+    current.stockPresentations = round6(current.stockPresentations - line.quantity);
     const total = round2(line.quantity * line.unitPrice);
-    const lineCostCUP = round2(line.quantity * current.averageCostCUP);
+    const lineCostCUP = round6(line.quantity * current.averageCostCUP);
     subtotal += total;
     costCUP += lineCostCUP;
     return {
       productId: product.id,
+      presentation: product.presentation,
+      baseUnit: product.baseUnit,
+      unitsPerPresentation: product.unitsPerPresentation,
+      baseQuantity: round6(line.quantity * product.unitsPerPresentation),
       quantity: line.quantity,
       unitPrice: line.unitPrice,
       unitCostCUP: current.averageCostCUP,
@@ -507,7 +588,7 @@ export function commitSale(state: AppState, input: SaleInput): { state: AppState
       if (line.quantity > remaining) {
         throw new Error("La entrega supera la cantidad pendiente del pedido.");
       }
-      orderLine.deliveredQuantity = round2(orderLine.deliveredQuantity + line.quantity);
+      orderLine.deliveredQuantity = round6(orderLine.deliveredQuantity + line.quantity);
     }
     const fullyDelivered = order.lines.every((line) => line.deliveredQuantity >= line.quantity);
     order.status = fullyDelivered ? "entregado" : "parcial";
@@ -518,15 +599,15 @@ export function commitSale(state: AppState, input: SaleInput): { state: AppState
     date: input.date,
     type: input.type,
     clientId: client?.id ?? null,
-    clientName: client?.name ?? "Cliente predeterminado",
+    clientName: client?.name ?? input.clientName?.trim() ?? "Cliente predeterminado",
     currency: input.currency,
     exchangeRate,
     lines,
     subtotal,
     discount,
     total,
-    totalCUP: round2(total * exchangeRate),
-    costCUP: round2(costCUP),
+    totalCUP: round6(total * exchangeRate),
+    costCUP: round6(costCUP),
     paidAmount,
     balance,
     orderId: input.orderId,
@@ -661,6 +742,7 @@ export function deliverOrder(
     orderId: order.id,
     createdBy: input.createdBy,
     lines,
+    clientName: order.clientName,
   });
 }
 
@@ -804,7 +886,7 @@ export function registerExpense(
     currency: input.currency,
     exchangeRate,
     amount: round2(input.amount),
-    amountCUP: round2(input.amount * exchangeRate),
+    amountCUP: round6(input.amount * exchangeRate),
     boxId: input.boxId,
     createdBy: input.createdBy || LOCAL_USER,
     createdAt: nowISO(),
@@ -894,7 +976,12 @@ export function recordCashCount(
   return next;
 }
 
-export function updateExchangeRate(state: AppState, rate: number, notes: string): AppState {
+export function updateExchangeRate(
+  state: AppState,
+  rate: number,
+  notes: string,
+  createdBy = LOCAL_USER,
+): AppState {
   if (!Number.isFinite(rate) || rate <= 0) {
     throw new Error("La tasa debe ser mayor que cero.");
   }
@@ -906,13 +993,18 @@ export function updateExchangeRate(state: AppState, rate: number, notes: string)
     rate,
     date,
     notes: notes.trim(),
+    createdBy: createdBy || LOCAL_USER,
     createdAt: date,
   });
   return next;
 }
 
 export function addCashBox(state: AppState, name: string): AppState {
-  if (!name.trim()) throw new Error("Escribe el nombre de la gaveta.");
+  const normalized = name.trim().toLocaleLowerCase("es");
+  if (!normalized) throw new Error("Escribe el nombre de la caja.");
+  if (state.cashBoxes.some((box) => box.name.trim().toLocaleLowerCase("es") === normalized)) {
+    throw new Error("Ya existe una caja con ese nombre.");
+  }
   const next = clone(state);
   next.cashBoxes.push({
     id: makeId("caja"),
@@ -923,16 +1015,38 @@ export function addCashBox(state: AppState, name: string): AppState {
   return next;
 }
 
-export function getCashBalance(
-  state: AppState,
-  currency: Currency,
-  boxId = DEFAULT_BOX_ID,
-): number {
+export function setDefaultCashBox(state: AppState, boxId: string): AppState {
+  const next = clone(state);
+  const selected = next.cashBoxes.find((box) => box.id === boxId && box.active);
+  if (!selected) throw new Error("Solo una caja activa puede ser predeterminada.");
+  for (const box of next.cashBoxes) box.isDefault = box.id === boxId;
+  return next;
+}
+
+export function setCashBoxActive(state: AppState, boxId: string, active: boolean): AppState {
+  const next = clone(state);
+  const selected = next.cashBoxes.find((box) => box.id === boxId);
+  if (!selected) throw new Error("La caja no existe.");
+  if (!active && selected.isDefault) {
+    throw new Error("Elige otra caja predeterminada antes de desactivar esta.");
+  }
+  if (!active && next.cashBoxes.filter((box) => box.active).length === 1) {
+    throw new Error("Debe quedar al menos una caja activa.");
+  }
+  selected.active = active;
+  return next;
+}
+
+export function getCashBalance(state: AppState, currency: Currency, boxId?: string): number {
+  const selectedBoxId =
+    boxId ?? state.cashBoxes.find((box) => box.isDefault && box.active)?.id ?? DEFAULT_BOX_ID;
   return round2(
     state.cashMovements
       .filter(
         (movement) =>
-          movement.boxId === boxId && movement.currency === currency && !movement.reversedBy,
+          movement.boxId === selectedBoxId &&
+          movement.currency === currency &&
+          !movement.reversedBy,
       )
       .reduce(
         (sum, movement) =>
@@ -995,7 +1109,7 @@ export function getSupplierBalance(state: AppState, supplierId: string): Record<
 
 export function getOrderRemaining(order: Order, productId: string): number {
   const line = order.lines.find((item) => item.productId === productId);
-  return line ? round2(line.quantity - line.deliveredQuantity) : 0;
+  return line ? round6(line.quantity - line.deliveredQuantity) : 0;
 }
 
 export function registerSupplierAdvance(

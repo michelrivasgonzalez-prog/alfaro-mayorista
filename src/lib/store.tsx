@@ -19,23 +19,36 @@ import {
   registerSupplierPayment,
   registerSupplierAdvance,
   saveEntryDraft,
+  setCashBoxActive,
+  setDefaultCashBox,
+  setProductActive,
   updateExchangeRate,
   updateOrderStatus,
+  updateProduct,
   type EntryConfirmationInput,
   type EntryDraftInput,
   type EntryInput,
   type OrderInput,
+  type ProductDetailsInput,
   type ProductInput,
   type SaleInput,
 } from "./business";
-import { createEmptyState } from "./demo-data";
+import { createEmptyState, LOCAL_USER } from "./demo-data";
 import type { AppState, CashMovementType, Client, Currency, OrderStatus, Supplier } from "./types";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { canImportInto, parseSharedState, validateImport } from "./shared-state";
+import {
+  clearPendingOperation,
+  readPendingOperation,
+  writePendingOperation,
+  type PendingOperation,
+} from "./pending-operation";
 
 interface BusinessActions {
   addProduct: (input: ProductInput) => Promise<void>;
+  updateProduct: (productId: string, input: ProductDetailsInput) => Promise<void>;
+  setProductActive: (productId: string, active: boolean) => Promise<void>;
   addSupplier: (input: Pick<Supplier, "name" | "phone" | "notes">) => Promise<void>;
   addClient: (input: Pick<Client, "name" | "type" | "phone" | "notes">) => Promise<void>;
   createEntry: (input: EntryInput) => Promise<string>;
@@ -118,6 +131,8 @@ interface BusinessActions {
   }) => Promise<void>;
   updateExchangeRate: (rate: number, notes: string) => Promise<void>;
   addCashBox: (name: string) => Promise<void>;
+  setDefaultCashBox: (boxId: string) => Promise<void>;
+  setCashBoxActive: (boxId: string, active: boolean) => Promise<void>;
 }
 
 interface BusinessContextValue {
@@ -162,15 +177,7 @@ export function BusinessProvider({
   const busyRef = useRef(false);
   const loadingRef = useRef(false);
   const generation = useRef(0);
-  type Pending = {
-    next: AppState;
-    operation: string;
-    requestId: string;
-    expectedVersion: number;
-    entityId: string | null;
-    reason: string | null;
-  };
-  const pendingRef = useRef<Pending | null>(null);
+  const pendingRef = useRef<PendingOperation | null>(null);
 
   function replace(next: AppState): void {
     stateRef.current = next;
@@ -223,6 +230,14 @@ export function BusinessProvider({
     replace(createEmptyState());
     setHydrated(!user && authReady);
     if (!authReady || !user) return;
+    const restored = readPendingOperation(user.id);
+    if (restored) {
+      pendingRef.current = restored;
+      setHasPending(true);
+      setPersistenceError(
+        "Hay una operación cuyo guardado no se confirmó. Actualiza los datos y pulsa Reintentar guardado; se usará la misma clave para no duplicarla.",
+      );
+    }
     const ticket = generation.current;
     void refresh();
     void supabase
@@ -274,7 +289,7 @@ export function BusinessProvider({
     };
   }, [authReady, user?.id]);
 
-  async function sendPending(pending: Pending): Promise<void> {
+  async function sendPending(pending: PendingOperation): Promise<void> {
     const ticket = generation.current;
     const args = {
       p_data: pending.next as unknown as Json,
@@ -289,6 +304,7 @@ export function BusinessProvider({
     if (error) {
       if (error.code === "40001") {
         pendingRef.current = null;
+        clearPendingOperation(pending.userId);
         setHasPending(false);
         throw new Error(
           "Otra sesión cambió los datos. Pulsa Actualizar, revisa los importes y vuelve a confirmar.",
@@ -301,6 +317,7 @@ export function BusinessProvider({
     revisionRef.current = data;
     replace(pending.next);
     pendingRef.current = null;
+    clearPendingOperation(pending.userId);
     setHasPending(false);
     setPersistenceError(null);
   }
@@ -342,7 +359,8 @@ export function BusinessProvider({
       );
     busyRef.current = true;
     setSyncing(true);
-    const pending: Pending = {
+    const pending: PendingOperation = {
+      userId: userIdRef.current,
       next,
       operation,
       entityId,
@@ -350,6 +368,7 @@ export function BusinessProvider({
       requestId: crypto.randomUUID(),
       expectedVersion: revisionRef.current,
     };
+    writePendingOperation(pending);
     pendingRef.current = pending;
     setHasPending(true);
     try {
@@ -383,6 +402,18 @@ export function BusinessProvider({
 
   const actions: BusinessActions = {
     addProduct: async (input) => update((current) => addProduct(current, input), "producto_creado"),
+    updateProduct: async (productId, input) =>
+      update(
+        (current) => updateProduct(current, productId, input),
+        "producto_actualizado",
+        productId,
+      ),
+    setProductActive: async (productId, active) =>
+      update(
+        (current) => setProductActive(current, productId, active),
+        active ? "producto_activado" : "producto_desactivado",
+        productId,
+      ),
     addSupplier: async (input) =>
       update((current) => addSupplier(current, input), "proveedor_creado"),
     addClient: async (input) => update((current) => addClient(current, input), "cliente_creado"),
@@ -441,8 +472,20 @@ export function BusinessProvider({
     recordCashCount: async (input) =>
       update((current) => recordCashCount(current, input), "arqueo_registrado"),
     updateExchangeRate: async (rate, notes) =>
-      update((current) => updateExchangeRate(current, rate, notes), "tasa_actualizada"),
-    addCashBox: async (name) => update((current) => addCashBox(current, name), "gaveta_creada"),
+      update(
+        (current) =>
+          updateExchangeRate(current, rate, notes, displayName || user?.email || LOCAL_USER),
+        "tasa_actualizada",
+      ),
+    addCashBox: async (name) => update((current) => addCashBox(current, name), "caja_creada"),
+    setDefaultCashBox: async (boxId) =>
+      update((current) => setDefaultCashBox(current, boxId), "caja_predeterminada", boxId),
+    setCashBoxActive: async (boxId, active) =>
+      update(
+        (current) => setCashBoxActive(current, boxId, active),
+        active ? "caja_activada" : "caja_desactivada",
+        boxId,
+      ),
   };
 
   return (
