@@ -1,3 +1,4 @@
+/* eslint-disable prettier/prettier -- Keep the reporting layout compact. */
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { BarChart3, Coins, ReceiptText, TrendingUp } from "lucide-react";
