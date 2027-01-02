@@ -56,106 +56,99 @@ function orderInput(clientId: string, quantity = 6): Parameters<typeof commitOrd
   };
 }
 
-describe("Pedidos y reservas de inventario", () => {
-  it("un pedido pendiente no reserva; al confirmarlo reduce la disponibilidad, no el stock físico", () => {
+function deliveryInput(orderId: string, productId: string, quantity: number) {
+  return {
+    orderId,
+    quantities: { [productId]: quantity },
+    paidAmount: 0,
+    discount: 0,
+    boxId: DEFAULT_BOX_ID,
+    date: "2027-01-02",
+    createdBy: "pruebas@alfaro.local",
+  };
+}
+
+describe("Pedidos con reserva inmediata", () => {
+  it("reserva la disponibilidad al crear el pedido sin modificar el stock físico", () => {
     const { state, client, product } = fixture();
     const created = commitOrder(state, orderInput(client.id, 6));
     expect(created.state.products[0]?.stockPresentations).toBe(10);
-    expect(getReservedQuantity(created.state, product.id)).toBe(0);
-    expect(getAvailableStock(created.state, product.id)).toBe(10);
-
-    const confirmed = updateOrderStatus(created.state, created.id, "confirmado");
-    expect(confirmed.products[0]?.stockPresentations).toBe(10);
-    expect(getReservedQuantity(confirmed, product.id)).toBe(6);
-    expect(getAvailableStock(confirmed, product.id)).toBe(4);
+    expect(getReservedQuantity(created.state, product.id)).toBe(6);
+    expect(getAvailableStock(created.state, product.id)).toBe(4);
+    expect(created.state.orders[0]?.status).toBe("pendiente");
   });
 
-  it("impide vender existencias reservadas y convierte la reserva entregada en salida física una sola vez", () => {
+  it("impide crear pedidos que excedan la disponibilidad ya reservada", () => {
     const { state, client, product } = fixture();
-    const created = commitOrder(state, orderInput(client.id, 6));
-    const confirmed = updateOrderStatus(created.state, created.id, "confirmado");
-
-    const sale = {
-      date: "2027-01-02",
-      type: "mayorista" as const,
-      clientId: client.id,
-      currency: "CUP" as const,
-      paidAmount: 0,
-      discount: 0,
-      boxId: DEFAULT_BOX_ID,
-      orderId: null,
-      createdBy: "pruebas@alfaro.local",
-      lines: [{ productId: product.id, quantity: 5, unitPrice: 4000 }],
-    };
-    // Cinco unidades no están disponibles: seis de las diez están reservadas.
-    expect(() => commitSale(confirmed, sale)).toThrow("Stock insuficiente");
-
-    const delivered = deliverOrder(confirmed, {
-      orderId: created.id,
-      quantities: { [product.id]: 2 },
-      paidAmount: 0,
-      discount: 0,
-      boxId: DEFAULT_BOX_ID,
-      date: "2027-01-02",
-      createdBy: "pruebas@alfaro.local",
-    });
-    expect(delivered.state.products[0]?.stockPresentations).toBe(8);
-    expect(getReservedQuantity(delivered.state, product.id)).toBe(4);
-    expect(getAvailableStock(delivered.state, product.id)).toBe(4);
-    expect(delivered.state.orders[0]?.status).toBe("parcial");
-    expect(delivered.state.sales).toHaveLength(1);
+    const first = commitOrder(state, orderInput(client.id, 7));
+    expect(() => commitOrder(first.state, orderInput(client.id, 4))).toThrow(
+      "Stock insuficiente para reservar",
+    );
+    expect(getAvailableStock(first.state, product.id)).toBe(3);
   });
 
-  it("cancelar un pedido confirmado libera toda la reserva sin alterar el inventario físico", () => {
+  it("impide vender unidades comprometidas por un pedido pendiente", () => {
     const { state, client, product } = fixture();
     const created = commitOrder(state, orderInput(client.id, 6));
-    const confirmed = updateOrderStatus(created.state, created.id, "confirmado");
-    const cancelled = updateOrderStatus(confirmed, created.id, "cancelado");
+    expect(() =>
+      commitSale(created.state, {
+        date: "2027-01-02",
+        type: "mayorista",
+        clientId: client.id,
+        currency: "CUP",
+        paidAmount: 0,
+        discount: 0,
+        boxId: DEFAULT_BOX_ID,
+        orderId: null,
+        createdBy: "pruebas@alfaro.local",
+        lines: [{ productId: product.id, quantity: 5, unitPrice: 4000 }],
+      }),
+    ).toThrow("Stock insuficiente");
+  });
+
+  it("cancelar libera toda la reserva sin alterar el inventario físico", () => {
+    const { state, client, product } = fixture();
+    const created = commitOrder(state, orderInput(client.id, 6));
+    const cancelled = updateOrderStatus(created.state, created.id, "cancelado");
     expect(cancelled.products[0]?.stockPresentations).toBe(10);
     expect(getReservedQuantity(cancelled, product.id)).toBe(0);
     expect(getAvailableStock(cancelled, product.id)).toBe(10);
+    expect(cancelled.orders[0]?.status).toBe("cancelado");
   });
 
-  it("cancelar después de una entrega parcial libera solo lo pendiente y conserva lo entregado", () => {
+  it("una conversión parcial descuenta lo entregado y mantiene reservado el resto", () => {
     const { state, client, product } = fixture();
     const created = commitOrder(state, orderInput(client.id, 6));
-    const confirmed = updateOrderStatus(created.state, created.id, "confirmado");
-    const delivered = deliverOrder(confirmed, {
-      orderId: created.id,
-      quantities: { [product.id]: 2 },
-      paidAmount: 0,
-      discount: 0,
-      boxId: DEFAULT_BOX_ID,
-      date: "2027-01-02",
-      createdBy: "pruebas@alfaro.local",
-    });
-    const cancelled = updateOrderStatus(delivered.state, created.id, "cancelado");
+    const delivered = deliverOrder(created.state, deliveryInput(created.id, product.id, 2));
+    expect(delivered.state.products[0]?.stockPresentations).toBe(8);
+    expect(getReservedQuantity(delivered.state, product.id)).toBe(4);
+    expect(getAvailableStock(delivered.state, product.id)).toBe(4);
+    expect(delivered.state.orders[0]?.status).toBe("pendiente");
+    expect(delivered.state.orders[0]?.saleIds).toEqual([delivered.id]);
+    expect(delivered.state.sales[0]?.orderId).toBe(created.id);
+  });
+
+  it("convertir el resto completa la venta, elimina la reserva y conserva el pedido en historial", () => {
+    const { state, client, product } = fixture();
+    const created = commitOrder(state, orderInput(client.id, 6));
+    const partial = deliverOrder(created.state, deliveryInput(created.id, product.id, 2));
+    const completed = deliverOrder(partial.state, deliveryInput(created.id, product.id, 4));
+    expect(completed.state.products[0]?.stockPresentations).toBe(4);
+    expect(getReservedQuantity(completed.state, product.id)).toBe(0);
+    expect(getAvailableStock(completed.state, product.id)).toBe(4);
+    expect(completed.state.orders[0]?.status).toBe("entregado");
+    expect(completed.state.orders[0]?.saleIds).toHaveLength(2);
+    expect(completed.state.sales).toHaveLength(2);
+  });
+
+  it("cancelar después de una conversión parcial libera solo lo que queda reservado", () => {
+    const { state, client, product } = fixture();
+    const created = commitOrder(state, orderInput(client.id, 6));
+    const partial = deliverOrder(created.state, deliveryInput(created.id, product.id, 2));
+    const cancelled = updateOrderStatus(partial.state, created.id, "cancelado");
     expect(cancelled.products[0]?.stockPresentations).toBe(8);
     expect(cancelled.orders[0]?.lines[0]?.deliveredQuantity).toBe(2);
     expect(getReservedQuantity(cancelled, product.id)).toBe(0);
     expect(getAvailableStock(cancelled, product.id)).toBe(8);
-    expect(() =>
-      deliverOrder(cancelled, {
-        orderId: created.id,
-        quantities: { [product.id]: 1 },
-        paidAmount: 0,
-        discount: 0,
-        boxId: DEFAULT_BOX_ID,
-        date: "2027-01-02",
-        createdBy: "pruebas@alfaro.local",
-      }),
-    ).toThrow("confirmados");
-  });
-
-  it("rechaza confirmar un pedido que excede la disponibilidad y no modifica el estado", () => {
-    const { state, client, product } = fixture();
-    const first = commitOrder(state, orderInput(client.id, 7));
-    const confirmed = updateOrderStatus(first.state, first.id, "confirmado");
-    const second = commitOrder(confirmed, orderInput(client.id, 4));
-    expect(() => updateOrderStatus(second.state, second.id, "confirmado")).toThrow(
-      "disponibles suficientes",
-    );
-    expect(second.state.orders.find((order) => order.id === second.id)?.status).toBe("pendiente");
-    expect(getAvailableStock(confirmed, product.id)).toBe(3);
   });
 });
