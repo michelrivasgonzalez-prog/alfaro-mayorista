@@ -1,3 +1,4 @@
+/* eslint-disable prettier/prettier -- Keep the mobile cash workflow JSX compact. */
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Banknote, CheckCircle2, CircleDollarSign, Plus, Star, Wallet } from "lucide-react";
