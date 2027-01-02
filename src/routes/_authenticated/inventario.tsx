@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, Search } from "lucide-react";
+import { toast } from "sonner";
+import { Pencil, Plus, Power, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -43,7 +44,7 @@ export const Route = createFileRoute("/_authenticated/inventario")({
 });
 
 function InventoryPage() {
-  const { state } = useBusiness();
+  const { state, actions } = useBusiness();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const categories = [...new Set(state.products.map((product) => product.category))].sort();
@@ -122,6 +123,40 @@ function InventoryPage() {
       </div>
 
       {products.length ? (
+        <>
+        <div className="grid gap-3 md:hidden">
+          {products.map((product) => {
+            const supplier = state.suppliers.find((item) => item.id === product.supplierId);
+            return (
+              <article key={product.id} className="rounded-xl border bg-card p-3 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="truncate font-semibold">{product.name}</h3>
+                    <p className="text-xs text-muted-foreground">{product.category} · {product.presentation}</p>
+                  </div>
+                  <Badge variant={product.active ? "default" : "secondary"}>
+                    {product.active ? "Activo" : "Inactivo"}
+                  </Badge>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-muted/50 p-2 text-sm">
+                  <div><p className="text-xs text-muted-foreground">Existencia</p><p className="font-semibold">{formatNumber(product.stockPresentations)} {product.presentation}(s)</p><p className="text-xs text-muted-foreground">{formatNumber(product.stockPresentations * product.unitsPerPresentation)} {product.baseUnit}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Costo promedio</p><p className="font-semibold">{formatCUP(product.averageCostCUP)}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Precio mayorista</p><p className="font-medium">{formatCUP(product.priceWholesaleCUP)}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Proveedor</p><p className="truncate font-medium">{supplier?.name ?? "—"}</p></div>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <ProductDialog product={product}>
+                    <Button type="button" size="sm" variant="outline" className="flex-1"><Pencil /> Editar</Button>
+                  </ProductDialog>
+                  <Button type="button" size="sm" variant="outline" className="flex-1" onClick={() => void actions.setProductActive(product.id, !product.active).then(() => toast.success(product.active ? "Producto desactivado." : "Producto activado.")).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "No se pudo cambiar el estado."))}>
+                    <Power /> {product.active ? "Desactivar" : "Activar"}
+                  </Button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+        <div className="hidden md:block">
         <TableShell>
           <table className="w-full min-w-[1050px] text-sm">
             <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
@@ -133,6 +168,7 @@ function InventoryPage() {
                 <th className="px-4 py-3 text-right font-medium">Mayorista</th>
                 <th className="px-4 py-3 text-right font-medium">Detalle</th>
                 <th className="px-4 py-3 font-medium">Proveedor</th>
+                <th className="px-4 py-3 text-right font-medium">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -172,12 +208,18 @@ function InventoryPage() {
                       {product.priceRetailCUP === null ? "—" : formatCUP(product.priceRetailCUP)}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">{supplier?.name ?? "—"}</td>
+                    <td className="px-4 py-3"><div className="flex justify-end gap-1">
+                      <ProductDialog product={product}><Button type="button" size="icon-sm" variant="ghost" aria-label="Editar producto"><Pencil /></Button></ProductDialog>
+                      <Button type="button" size="icon-sm" variant="ghost" aria-label="Cambiar estado del producto" onClick={() => void actions.setProductActive(product.id, !product.active).then(() => toast.success(product.active ? "Producto desactivado." : "Producto activado.")).catch((error: unknown) => toast.error(error instanceof Error ? error.message : "No se pudo cambiar el estado."))}><Power /></Button>
+                    </div></td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </TableShell>
+        </div>
+        </>
       ) : (
         <EmptyState
           title={state.products.length ? "No hay coincidencias" : "Tu catálogo está vacío"}
