@@ -1,3 +1,4 @@
+/* eslint-disable prettier/prettier -- Keep accounting test cases compact. */
 import { describe, expect, it } from "vitest";
 import { getCashBalance, registerExpense, registerManualCashMovement } from "@/lib/business";
 import { createEmptyState, DEFAULT_BOX_ID } from "@/lib/demo-data";
