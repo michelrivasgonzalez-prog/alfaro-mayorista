@@ -171,7 +171,8 @@ describe("Entradas de mercancía", () => {
     expect(annulled?.annulledBalance).toBe(18000);
     expect(annulled?.balance).toBe(0);
     expect(result.products[0]?.stockPresentations).toBe(11);
-    expect(result.products[0]?.averageCostCUP).toBeCloseTo((10 * 4000 + 6000) / 11, 6);
+    // Anular una entrada revierte stock, pero no reescribe el costo medio ya aplicado a operaciones posteriores.
+    expect(result.products[0]?.averageCostCUP).toBe(second.state.products[0]?.averageCostCUP);
     expect(result.cashMovements).toHaveLength(1);
     expect(getUnallocatedSupplierAdvance(result, remainingPayment)).toBe(12000);
 
