@@ -1318,7 +1318,7 @@ export function getCashCloseSummary(
   date: string,
   currency: Currency,
 ): CashCloseSummary {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
     throw new Error("Indica una fecha válida para el cierre.");
   }
   if (!state.cashBoxes.some((box) => box.id === boxId)) {
