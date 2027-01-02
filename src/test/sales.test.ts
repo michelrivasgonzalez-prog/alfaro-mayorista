@@ -1,3 +1,4 @@
+/* eslint-disable prettier/prettier -- Keep fixture assertions compact. */
 import { describe, expect, it } from "vitest";
 import { commitSale, getCashBalance } from "@/lib/business";
 import { createEmptyState, DEFAULT_BOX_ID } from "@/lib/demo-data";
