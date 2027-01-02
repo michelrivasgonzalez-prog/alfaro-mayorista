@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   commitOrder,
+  commitSale,
   deliverOrder,
   getAvailableStock,
   getReservedQuantity,
@@ -74,22 +75,20 @@ describe("Pedidos y reservas de inventario", () => {
     const created = commitOrder(state, orderInput(client.id, 6));
     const confirmed = updateOrderStatus(created.state, created.id, "confirmado");
 
-    expect(() => {
-      const sale = {
-        date: "2027-01-02",
-        type: "mayorista" as const,
-        clientId: client.id,
-        currency: "CUP" as const,
-        paidAmount: 0,
-        discount: 0,
-        boxId: DEFAULT_BOX_ID,
-        orderId: null,
-        createdBy: "pruebas@alfaro.local",
-        lines: [{ productId: product.id, quantity: 5, unitPrice: 4000 }],
-      };
-      // Cinco unidades no están disponibles: seis de las diez están reservadas.
-      return import("@/lib/business").then(({ commitSale }) => commitSale(confirmed, sale));
-    }).toThrow;
+    const sale = {
+      date: "2027-01-02",
+      type: "mayorista" as const,
+      clientId: client.id,
+      currency: "CUP" as const,
+      paidAmount: 0,
+      discount: 0,
+      boxId: DEFAULT_BOX_ID,
+      orderId: null,
+      createdBy: "pruebas@alfaro.local",
+      lines: [{ productId: product.id, quantity: 5, unitPrice: 4000 }],
+    };
+    // Cinco unidades no están disponibles: seis de las diez están reservadas.
+    expect(() => commitSale(confirmed, sale)).toThrow("Stock disponible insuficiente");
 
     const delivered = deliverOrder(confirmed, {
       orderId: created.id,
