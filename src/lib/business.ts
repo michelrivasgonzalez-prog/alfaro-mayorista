@@ -544,9 +544,29 @@ export function commitSale(state: AppState, input: SaleInput): { state: AppState
     }
     const current = next.products.find((item) => item.id === product.id);
     if (!current) throw new Error("El producto no existe.");
-    if (!next.settings.allowNegativeStock && current.stockPresentations < line.quantity) {
+    if (input.orderId) {
+      const linkedOrder = state.orders.find((item) => item.id === input.orderId);
+      const reservedLine = linkedOrder?.lines.find((item) => item.productId === product.id);
+      const remainingReserved = reservedLine
+        ? round6(reservedLine.quantity - reservedLine.deliveredQuantity)
+        : 0;
+      if (!linkedOrder || !reservedLine || !["confirmado", "parcial"].includes(linkedOrder.status)) {
+        throw new Error("El pedido no tiene una reserva activa para este producto.");
+      }
+      if (line.quantity > remainingReserved) {
+        throw new Error("La entrega supera la cantidad reservada pendiente del pedido.");
+      }
+      if (!next.settings.allowNegativeStock && current.stockPresentations < line.quantity) {
+        throw new Error(
+          `Existencia física insuficiente para entregar ${product.name}: quedan ${current.stockPresentations} ${product.presentation}(s).`,
+        );
+      }
+    } else if (
+      !next.settings.allowNegativeStock &&
+      getAvailableStock(state, product.id) < line.quantity
+    ) {
       throw new Error(
-        `Stock insuficiente para ${product.name}: quedan ${current.stockPresentations} ${product.presentation}(s).`,
+        `Stock disponible insuficiente para ${product.name}: quedan ${getAvailableStock(state, product.id)} ${product.presentation}(s) disponibles.`,
       );
     }
     current.stockPresentations = round6(current.stockPresentations - line.quantity);
@@ -668,8 +688,11 @@ export function commitOrder(state: AppState, input: OrderInput): { state: AppSta
   const orderId = makeId("ped");
   const lines = input.lines.map((line) => {
     const product = requiredProduct(state, line.productId);
+    if (!product.active) throw new Error(`${product.name} está inactivo.`);
     validateQuantity(product, line.quantity);
-    if (line.unitPrice < 0) throw new Error("El precio no puede ser negativo.");
+    if (!Number.isFinite(line.unitPrice) || line.unitPrice < 0) {
+      throw new Error("El precio no puede ser negativo ni inválido.");
+    }
     return {
       productId: product.id,
       quantity: line.quantity,
@@ -704,8 +727,26 @@ export function updateOrderStatus(
   const next = clone(state);
   const order = next.orders.find((item) => item.id === orderId);
   if (!order) throw new Error("El pedido no existe.");
-  if (order.status === "entregado" || order.status === "parcial") {
-    throw new Error("Un pedido con entregas no puede cambiar a ese estado.");
+  if (status === "confirmado") {
+    if (order.status !== "pendiente") {
+      throw new Error("Solo se puede confirmar un pedido pendiente.");
+    }
+    for (const line of order.lines) {
+      const product = requiredProduct(state, line.productId);
+      if (!product.active) throw new Error(`${product.name} está inactivo.`);
+      const available = getAvailableStock(state, product.id);
+      if (available < line.quantity) {
+        throw new Error(
+          `No hay existencias disponibles suficientes de ${product.name}: ${available} ${product.presentation}(s) disponibles.`,
+        );
+      }
+    }
+  } else {
+    if (order.status === "entregado" || order.status === "cancelado") {
+      throw new Error("Este pedido ya no se puede cancelar.");
+    }
+    // Al cancelar un pedido parcial se conserva el historial entregado y se libera
+    // únicamente la cantidad que todavía estaba reservada.
   }
   order.status = status;
   return next;
@@ -725,6 +766,9 @@ export function deliverOrder(
 ): { state: AppState; id: string } {
   const order = state.orders.find((item) => item.id === input.orderId);
   if (!order) throw new Error("El pedido no existe.");
+  if (order.status !== "confirmado" && order.status !== "parcial") {
+    throw new Error("Solo se pueden entregar pedidos confirmados con reserva activa.");
+  }
   const lines = order.lines.flatMap((line) => {
     const quantity = input.quantities[line.productId] ?? 0;
     if (quantity <= 0) return [];
@@ -1089,7 +1133,7 @@ export function getPayables(state: AppState): Record<Currency, number> {
 
 export function getLowStockProducts(state: AppState): Product[] {
   return state.products.filter(
-    (product) => product.active && product.stockPresentations <= product.minStockPresentations,
+    (product) => product.active && getAvailableStock(state, product.id) <= product.minStockPresentations,
   );
 }
 
@@ -1116,6 +1160,22 @@ export function getSupplierBalance(state: AppState, supplierId: string): Record<
 export function getOrderRemaining(order: Order, productId: string): number {
   const line = order.lines.find((item) => item.productId === productId);
   return line ? round6(line.quantity - line.deliveredQuantity) : 0;
+}
+
+/** Cantidad reservada por pedidos confirmados/parciales; no es una salida física. */
+export function getReservedQuantity(state: AppState, productId: string): number {
+  return round6(
+    state.orders
+      .filter((order) => order.status === "confirmado" || order.status === "parcial")
+      .reduce((sum, order) => sum + getOrderRemaining(order, productId), 0),
+  );
+}
+
+/** Existencia que puede comprometerse en nuevas ventas o confirmaciones. */
+export function getAvailableStock(state: AppState, productId: string): number {
+  const product = state.products.find((item) => item.id === productId);
+  if (!product) return 0;
+  return round6(product.stockPresentations - getReservedQuantity(state, productId));
 }
 
 export function registerSupplierAdvance(
