@@ -1297,3 +1297,52 @@ export function getUnallocatedSupplierAdvance(state: AppState, payment: Supplier
   }, 0);
   return round2(payment.amount - allocated);
 }
+
+
+export interface CashCloseSummary {
+  boxId: string;
+  date: string;
+  currency: Currency;
+  openingBalance: number;
+  inflows: number;
+  outflows: number;
+  expectedClosing: number;
+  physicalAmount: number | null;
+  difference: number | null;
+  movementCount: number;
+}
+
+/** Read-only daily reconciliation; it never posts an adjustment. */
+export function getCashCloseSummary(
+  state: AppState,
+  boxId: string,
+  date: string,
+  currency: Currency,
+): CashCloseSummary {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
+    throw new Error("Indica una fecha válida para el cierre.");
+  }
+  if (!state.cashBoxes.some((box) => box.id === boxId)) {
+    throw new Error("La caja seleccionada no existe.");
+  }
+  const movements = state.cashMovements.filter(
+    (movement) => movement.boxId === boxId && movement.currency === currency && !movement.reversedBy,
+  );
+  const before = movements.filter((movement) => movement.date.slice(0, 10) < date);
+  const daily = movements.filter((movement) => movement.date.slice(0, 10) === date);
+  const openingBalance = round2(before.reduce(
+    (sum, movement) => sum + (movement.direction === "entrada" ? movement.amount : -movement.amount), 0,
+  ));
+  const inflows = round2(daily.filter((movement) => movement.direction === "entrada").reduce((sum, movement) => sum + movement.amount, 0));
+  const outflows = round2(daily.filter((movement) => movement.direction === "salida").reduce((sum, movement) => sum + movement.amount, 0));
+  const expectedClosing = round2(openingBalance + inflows - outflows);
+  const latestCount = state.cashCounts
+    .filter((count) => count.boxId === boxId && count.currency === currency && count.date === date)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  return {
+    boxId, date, currency, openingBalance, inflows, outflows, expectedClosing,
+    physicalAmount: latestCount?.physicalAmount ?? null,
+    difference: latestCount ? round2(latestCount.physicalAmount - expectedClosing) : null,
+    movementCount: daily.length,
+  };
+}

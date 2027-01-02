@@ -9,8 +9,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState, PageHeader, StatCard, TableShell, getErrorMessage } from "@/components/common";
 import { CashBoxDialog, CashCountDialog, CashMovementDialog } from "@/components/cash-dialogs";
-import { formatDate, formatDateTime, formatMoney, movementTypeLabels } from "@/lib/format";
-import { getCashBalance } from "@/lib/business";
+import { formatDate, formatDateTime, formatMoney, movementTypeLabels, todayISO } from "@/lib/format";
+import { getCashBalance, getCashCloseSummary } from "@/lib/business";
 import { useBusiness } from "@/lib/store";
 
 export const Route = createFileRoute("/_authenticated/caja")({
@@ -31,12 +31,15 @@ function CashPage() {
   const { state, actions } = useBusiness();
   const activeBoxes = state.cashBoxes.filter((box) => box.active);
   const [boxId, setBoxId] = useState(state.cashBoxes.find((box) => box.isDefault && box.active)?.id ?? activeBoxes[0]?.id ?? "");
+  const [closeDate, setCloseDate] = useState(todayISO());
   const selectedBox = state.cashBoxes.find((box) => box.id === boxId);
   const cupBalance = getCashBalance(state, "CUP", boxId);
   const usdBalance = getCashBalance(state, "USD", boxId);
   const movements = useMemo(() => state.cashMovements.filter((movement) => movement.boxId === boxId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [state.cashMovements, boxId]);
   const counts = useMemo(() => state.cashCounts.filter((count) => count.boxId === boxId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [state.cashCounts, boxId]);
   const latestCount = counts[0];
+  const cupClose = useMemo(() => boxId ? getCashCloseSummary(state, boxId, closeDate, "CUP") : null, [state, boxId, closeDate]);
+  const usdClose = useMemo(() => boxId ? getCashCloseSummary(state, boxId, closeDate, "USD") : null, [state, boxId, closeDate]);
 
   async function toggleActive() {
     if (!selectedBox) return;
@@ -92,9 +95,27 @@ function CashPage() {
             <StatCard title="Movimientos" value={String(movements.length)} description="Historial de esta caja" icon={Banknote} />
             <StatCard title="Último arqueo" value={latestCount ? formatDate(latestCount.date) : "Sin arqueos"} description={latestCount ? `Diferencia: ${formatMoney(latestCount.difference, latestCount.currency)}` : "Aún no se ha contado efectivo"} icon={CheckCircle2} />
           </div>
-          <div className="flex flex-wrap gap-2">
-            <CashCountDialog boxId={boxId}><Button variant="outline">Realizar arqueo</Button></CashCountDialog>
-          </div>
+          <section className="space-y-3 rounded-xl border bg-card p-4">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div><h2 className="text-lg font-semibold">Pre-cierre diario</h2><p className="text-sm text-muted-foreground">Conciliación calculada; no registra ajustes ni altera el saldo.</p></div>
+              <div className="w-full sm:w-48"><label htmlFor="cash-close-date" className="mb-1 block text-xs font-medium text-muted-foreground">Fecha de operación</label><input id="cash-close-date" type="date" value={closeDate} onChange={(event) => setCloseDate(event.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm" /></div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[cupClose, usdClose].map((summary) => summary ? <Card key={summary.currency} className="shadow-none"><CardContent className="space-y-2 p-3">
+                <div className="flex items-center justify-between"><p className="font-semibold">{summary.currency}</p><Badge variant={summary.difference === null ? "secondary" : summary.difference === 0 ? "default" : "destructive"}>{summary.difference === null ? "Pendiente de arqueo" : summary.difference === 0 ? "Conciliado" : "Diferencia"}</Badge></div>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                  <span className="text-muted-foreground">Saldo inicial</span><span className="text-right font-medium">{formatMoney(summary.openingBalance, summary.currency)}</span>
+                  <span className="text-muted-foreground">Entradas</span><span className="text-right font-medium text-success">{formatMoney(summary.inflows, summary.currency)}</span>
+                  <span className="text-muted-foreground">Salidas</span><span className="text-right font-medium">{formatMoney(summary.outflows, summary.currency)}</span>
+                  <span className="font-semibold">Saldo esperado</span><span className="text-right font-semibold">{formatMoney(summary.expectedClosing, summary.currency)}</span>
+                  <span className="text-muted-foreground">Efectivo contado</span><span className="text-right font-medium">{summary.physicalAmount === null ? "Sin arqueo" : formatMoney(summary.physicalAmount, summary.currency)}</span>
+                  <span className="text-muted-foreground">Diferencia</span><span className="text-right font-semibold">{summary.difference === null ? "—" : formatMoney(summary.difference, summary.currency)}</span>
+                </div>
+                <p className="text-xs text-muted-foreground">{summary.movementCount} movimientos contabilizados</p>
+              </CardContent></Card> : null)}
+            </div>
+            <CashCountDialog boxId={boxId}><Button variant="outline">Realizar arqueo de esta caja</Button></CashCountDialog>
+          </section>
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-semibold">Movimientos de caja</h2><span className="text-xs text-muted-foreground">{selectedBox.name}</span></div>
             {movements.length ? (

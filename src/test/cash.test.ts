@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   addCashBox,
   getCashBalance,
+  getCashCloseSummary,
   recordCashCount,
   registerManualCashMovement,
   setCashBoxActive,
@@ -68,4 +69,32 @@ describe("Caja", () => {
       amount: 100, boxId: DEFAULT_BOX_ID, description: " ", createdBy: "pruebas",
     })).toThrow("motivo");
   });
+
+  it("calcula el pre-cierre diario por moneda, saldo inicial y arqueo", () => {
+    let state = createEmptyState();
+    state = registerManualCashMovement(state, { date: "2027-01-01", type: "apertura", direction: "entrada", currency: "CUP", amount: 5000, boxId: DEFAULT_BOX_ID, description: "Saldo anterior", createdBy: "pruebas" });
+    state = registerManualCashMovement(state, { date: "2027-01-02", type: "ingreso", direction: "entrada", currency: "CUP", amount: 2500, boxId: DEFAULT_BOX_ID, description: "Cobros", createdBy: "pruebas" });
+    state = registerManualCashMovement(state, { date: "2027-01-02", type: "egreso", direction: "salida", currency: "CUP", amount: 700, boxId: DEFAULT_BOX_ID, description: "Pago", createdBy: "pruebas" });
+    state = recordCashCount(state, { boxId: DEFAULT_BOX_ID, date: "2027-01-02", currency: "CUP", physicalAmount: 6800, notes: "Conteo", createdBy: "pruebas" });
+    const summary = getCashCloseSummary(state, DEFAULT_BOX_ID, "2027-01-02", "CUP");
+    expect(summary.openingBalance).toBe(5000);
+    expect(summary.inflows).toBe(2500);
+    expect(summary.outflows).toBe(700);
+    expect(summary.expectedClosing).toBe(6800);
+    expect(summary.physicalAmount).toBe(6800);
+    expect(summary.difference).toBe(0);
+    expect(summary.movementCount).toBe(2);
+  });
+
+  it("no altera el estado y valida caja y fecha del pre-cierre", () => {
+    const state = createEmptyState();
+    const summary = getCashCloseSummary(state, DEFAULT_BOX_ID, "2027-01-02", "USD");
+    expect(summary.expectedClosing).toBe(0);
+    expect(summary.physicalAmount).toBeNull();
+    expect(summary.difference).toBeNull();
+    expect(state.cashCounts).toHaveLength(0);
+    expect(() => getCashCloseSummary(state, "missing", "2027-01-02", "CUP")).toThrow("no existe");
+    expect(() => getCashCloseSummary(state, DEFAULT_BOX_ID, "fecha", "CUP")).toThrow("fecha válida");
+  });
+
 });
