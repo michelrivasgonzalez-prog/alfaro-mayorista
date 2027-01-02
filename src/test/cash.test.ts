@@ -50,8 +50,9 @@ describe("Caja", () => {
     const selected = setDefaultCashBox(withSecond, second.id);
     expect(selected.cashBoxes.find((box) => box.id === second.id)?.isDefault).toBe(true);
     expect(selected.cashBoxes.find((box) => box.id === DEFAULT_BOX_ID)?.isDefault).toBe(false);
-    expect(() => setCashBoxActive(selected, second.id, false)).not.toThrow();
-    const inactiveSecond = setCashBoxActive(selected, second.id, false);
+    expect(() => setCashBoxActive(selected, second.id, false)).toThrow("predeterminada");
+    const restoredDefault = setDefaultCashBox(selected, DEFAULT_BOX_ID);
+    const inactiveSecond = setCashBoxActive(restoredDefault, second.id, false);
     expect(inactiveSecond.cashBoxes.find((box) => box.id === second.id)?.active).toBe(false);
     expect(() => setCashBoxActive(inactiveSecond, DEFAULT_BOX_ID, false)).toThrow("predeterminada");
   });
