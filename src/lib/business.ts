@@ -573,7 +573,10 @@ export function commitSale(state: AppState, input: SaleInput): { state: AppState
           `Existencia física insuficiente para entregar ${product.name}: quedan ${current.stockPresentations} ${product.presentation}(s).`,
         );
       }
-    } else if (getAvailableStock(state, product.id) < line.quantity) {
+    } else if (
+      getAvailableStock(state, product.id) < line.quantity &&
+      (!next.settings.allowNegativeStock || getReservedQuantity(state, product.id) > 0)
+    ) {
       throw new Error(
         `Stock disponible insuficiente para ${product.name}: quedan ${getAvailableStock(state, product.id)} ${product.presentation}(s) disponibles.`,
       );
