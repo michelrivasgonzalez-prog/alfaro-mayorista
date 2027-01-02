@@ -1,7 +1,7 @@
 /* eslint-disable prettier/prettier -- JSX kept compact; functional checks run in CI. */
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Banknote, Plus, Search, ShoppingCart, TrendingUp } from "lucide-react";
+import { Banknote, HandCoins, Plus, Search, ShoppingCart, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState, PageHeader, StatCard, TableShell } from "@/components/common";
 import { SaleDialog } from "@/components/sale-dialog";
+import { ClientPaymentDialog } from "@/components/payment-dialogs";
 import { formatDate, formatMoney, todayISO } from "@/lib/format";
 import { useBusiness } from "@/lib/store";
 
@@ -101,6 +102,13 @@ function SalesPage() {
                   <div><p className="text-xs text-muted-foreground">Saldo</p><p className={sale.balance > 0 ? "font-semibold text-destructive" : "font-medium"}>{formatMoney(sale.balance, sale.currency)}</p></div>
                   <div><p className="text-xs text-muted-foreground">Artículos</p><p className="font-medium">{sale.lines.length}</p></div>
                 </div>
+                {sale.balance > 0 && sale.clientId ? (
+                  <ClientPaymentDialog clientId={sale.clientId}>
+                    <Button size="sm" className="mt-3 w-full">
+                      <HandCoins /> Registrar abono
+                    </Button>
+                  </ClientPaymentDialog>
+                ) : null}
               </article>
             ))}
           </div>
@@ -109,7 +117,7 @@ function SalesPage() {
               <table className="w-full min-w-[760px] text-sm">
                 <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3">Fecha</th><th className="px-4 py-3">Venta / cliente</th><th className="px-4 py-3">Tipo</th><th className="px-4 py-3 text-right">Total</th><th className="px-4 py-3 text-right">Cobrado</th><th className="px-4 py-3 text-right">Saldo</th>
+                    <th className="px-4 py-3">Fecha</th><th className="px-4 py-3">Venta / cliente</th><th className="px-4 py-3">Tipo</th><th className="px-4 py-3 text-right">Total</th><th className="px-4 py-3 text-right">Cobrado</th><th className="px-4 py-3 text-right">Saldo</th><th className="px-4 py-3 text-right">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -122,6 +130,7 @@ function SalesPage() {
                       <td className="px-4 py-3 text-right font-medium">{formatMoney(sale.total, sale.currency)}</td>
                       <td className="px-4 py-3 text-right">{formatMoney(sale.paidAmount, sale.currency)}</td>
                       <td className={sale.balance > 0 ? "px-4 py-3 text-right font-semibold text-destructive" : "px-4 py-3 text-right"}>{formatMoney(sale.balance, sale.currency)}</td>
+                      <td className="px-4 py-3 text-right">{sale.balance > 0 && sale.clientId ? <ClientPaymentDialog clientId={sale.clientId}><Button size="sm" variant="outline"><HandCoins /> Abonar</Button></ClientPaymentDialog> : "—"}</td>
                     </tr>
                   ))}
                 </tbody>
