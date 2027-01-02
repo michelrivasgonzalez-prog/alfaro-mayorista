@@ -1238,7 +1238,7 @@ export function registerSupplierAdvance(
       type: "pago_proveedor",
       direction: "salida",
       amount: payment.amount,
-      description: `Anticipo a ${supplier.name}`
+      description: `Anticipo a ${supplier.name}`,
       originType: "proveedor",
       originId: paymentId,
       createdBy: input.createdBy || LOCAL_USER,
