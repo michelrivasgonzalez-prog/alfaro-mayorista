@@ -28,7 +28,6 @@ function OrdersPage() {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [state.orders],
   );
-  const reserved = orders.filter((order) => order.status === "pendiente").length;
   async function cancel(order: Order) {
     try {
       await actions.updateOrderStatus(order.id, "cancelado");
@@ -42,7 +41,7 @@ function OrdersPage() {
       <Button onClick={() => setCreating(true)}><Plus /> Nuevo pedido</Button>
     </PageHeader>
     <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
-      <StatCard title="Total pedidos" value={String(orders.length)} icon={ClipboardList} />
+      <StatCard title="Total pedidos" value={String(state.orders.length)} icon={ClipboardList} />
       <StatCard title="Pendientes" value={String(orders.filter(o => o.status === "pendiente").length)} icon={ClipboardList} />
       <StatCard title="Cancelados" value={String(orders.filter((order) => order.status === "cancelado").length)} icon={PackageCheck} />
       <StatCard title="Productos reservados" value={String(state.products.filter(p => getReservedQuantity(state,p.id)>0).length)} icon={Truck} />
