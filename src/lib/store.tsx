@@ -72,7 +72,7 @@ interface BusinessActions {
   }) => Promise<string>;
   updateOrderStatus: (
     orderId: string,
-    status: Extract<OrderStatus, "confirmado" | "cancelado">,
+    status: Extract<OrderStatus, "cancelado">,
   ) => Promise<void>;
   registerClientPayment: (input: {
     clientId: string;
