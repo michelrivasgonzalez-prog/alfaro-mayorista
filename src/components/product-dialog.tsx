@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,8 +22,9 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { getErrorMessage } from "@/components/common";
 import { useBusiness } from "@/lib/store";
+import type { Product } from "@/lib/types";
 
-export function ProductDialog({ children }: { children: ReactNode }) {
+export function ProductDialog({ children, product }: { children: ReactNode; product?: Product }) {
   const { state, actions } = useBusiness();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -38,6 +39,22 @@ export function ProductDialog({ children }: { children: ReactNode }) {
   const [openingStock, setOpeningStock] = useState("0");
   const [averageCost, setAverageCost] = useState("0");
   const [allowFraction, setAllowFraction] = useState(false);
+
+  useEffect(() => {
+    if (!open || !product) return;
+    setName(product.name);
+    setCategory(product.category);
+    setPresentation(product.presentation);
+    setBaseUnit(product.baseUnit);
+    setUnitsPerPresentation(String(product.unitsPerPresentation));
+    setPriceWholesale(String(product.priceWholesaleCUP));
+    setPriceRetail(product.priceRetailCUP === null ? "" : String(product.priceRetailCUP));
+    setSupplierId(product.supplierId ?? "none");
+    setMinStock(String(product.minStockPresentations));
+    setOpeningStock("0");
+    setAverageCost("0");
+    setAllowFraction(product.allowFraction);
+  }, [open, product]);
 
   function reset() {
     setName("");
@@ -57,7 +74,7 @@ export function ProductDialog({ children }: { children: ReactNode }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     try {
-      await actions.addProduct({
+      const details = {
         name,
         category,
         presentation,
@@ -68,10 +85,18 @@ export function ProductDialog({ children }: { children: ReactNode }) {
         priceRetailCUP: priceRetail ? Number(priceRetail) : null,
         supplierId: supplierId === "none" ? null : supplierId,
         minStockPresentations: Number(minStock),
-        openingStock: Number(openingStock),
-        averageCostCUP: Number(averageCost),
-      });
-      toast.success("Producto creado correctamente.");
+      };
+      if (product) {
+        await actions.updateProduct(product.id, details);
+        toast.success("Producto actualizado correctamente.");
+      } else {
+        await actions.addProduct({
+          ...details,
+          openingStock: Number(openingStock),
+          averageCostCUP: Number(averageCost),
+        });
+        toast.success("Producto creado correctamente.");
+      }
       setOpen(false);
       reset();
     } catch (error) {
@@ -84,9 +109,9 @@ export function ProductDialog({ children }: { children: ReactNode }) {
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Nuevo producto</DialogTitle>
+          <DialogTitle>{product ? "Editar producto" : "Nuevo producto"}</DialogTitle>
           <DialogDescription>
-            Define la presentación comercial y su equivalencia en la unidad base.
+            {product ? "Actualiza los datos comerciales sin modificar el stock ni el costo histórico." : "Define la presentación comercial y su equivalencia en la unidad base."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-5">
@@ -170,7 +195,7 @@ export function ProductDialog({ children }: { children: ReactNode }) {
                 onChange={(event) => setMinStock(event.target.value)}
               />
             </div>
-            <div className="space-y-2">
+            {!product ? <div className="space-y-2">
               <Label htmlFor="product-stock">Stock inicial (presentaciones)</Label>
               <Input
                 id="product-stock"
@@ -192,6 +217,7 @@ export function ProductDialog({ children }: { children: ReactNode }) {
                 onChange={(event) => setAverageCost(event.target.value)}
               />
             </div>
+            </div> : null}
             <div className="space-y-2">
               <Label htmlFor="product-wholesale">Precio mayorista (CUP)</Label>
               <Input
@@ -234,7 +260,7 @@ export function ProductDialog({ children }: { children: ReactNode }) {
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button type="submit">Guardar producto</Button>
+            <Button type="submit">{product ? "Guardar cambios" : "Guardar producto"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
