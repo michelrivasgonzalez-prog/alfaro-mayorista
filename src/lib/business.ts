@@ -309,7 +309,6 @@ function prepareEntry(state: AppState, input: EntryDraftInput, confirming: boole
     }
     return {
       productId: product.id,
-      productName: product.name,
       presentation: product.presentation,
       baseUnit: product.baseUnit,
       unitsPerPresentation: product.unitsPerPresentation,
@@ -557,6 +556,7 @@ export function commitSale(state: AppState, input: SaleInput): { state: AppState
     costCUP += lineCostCUP;
     return {
       productId: product.id,
+      productName: product.name,
       presentation: product.presentation,
       baseUnit: product.baseUnit,
       unitsPerPresentation: product.unitsPerPresentation,
