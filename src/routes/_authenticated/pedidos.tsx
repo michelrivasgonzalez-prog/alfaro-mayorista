@@ -1,3 +1,4 @@
+/* eslint-disable prettier/prettier -- Keep the order workflow compact and mobile-first. */
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, type FormEvent } from "react";
 import { Plus } from "lucide-react";
