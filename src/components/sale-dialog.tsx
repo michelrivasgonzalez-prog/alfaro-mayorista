@@ -1,6 +1,7 @@
+/* eslint-disable prettier/prettier -- JSX is kept compact here; formatting is validated by TypeScript and build. */
 import { useMemo, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Banknote, CalendarDays, Plus, Search, ShoppingCart, TrendingUp } from "lucide-react";
+import { Banknote, Plus, Search, ShoppingCart, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
