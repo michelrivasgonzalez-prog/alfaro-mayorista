@@ -195,29 +195,32 @@ export function ProductDialog({ children, product }: { children: ReactNode; prod
                 onChange={(event) => setMinStock(event.target.value)}
               />
             </div>
-            {!product ? <div className="space-y-2">
-              <Label htmlFor="product-stock">Stock inicial (presentaciones)</Label>
-              <Input
-                id="product-stock"
-                type="number"
-                min="0"
-                step={allowFraction ? "0.01" : "1"}
-                value={openingStock}
-                onChange={(event) => setOpeningStock(event.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="product-cost">Costo promedio inicial (CUP/presentación)</Label>
-              <Input
-                id="product-cost"
-                type="number"
-                min="0"
-                step="0.01"
-                value={averageCost}
-                onChange={(event) => setAverageCost(event.target.value)}
-              />
-            </div>
-            </div> : null}
+            {!product ? (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="product-stock">Stock inicial (presentaciones)</Label>
+                  <Input
+                    id="product-stock"
+                    type="number"
+                    min="0"
+                    step={allowFraction ? "0.01" : "1"}
+                    value={openingStock}
+                    onChange={(event) => setOpeningStock(event.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="product-cost">Costo promedio inicial (CUP/presentación)</Label>
+                  <Input
+                    id="product-cost"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={averageCost}
+                    onChange={(event) => setAverageCost(event.target.value)}
+                  />
+                </div>
+              </>
+            ) : null}
             <div className="space-y-2">
               <Label htmlFor="product-wholesale">Precio mayorista (CUP)</Label>
               <Input
