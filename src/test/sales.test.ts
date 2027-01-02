@@ -36,6 +36,7 @@ describe("Ventas", () => {
     expect(sale?.total).toBe(4000);
     expect(sale?.costCUP).toBe(3000);
     expect(sale?.lines[0]?.presentation).toBe("saco");
+    expect(sale?.lines[0]?.productName).toBe("Arroz");
     expect(result.state.cashMovements).toHaveLength(1);
     expect(result.state.cashMovements[0]?.amount).toBe(4000);
     expect(getCashBalance(result.state, "CUP", DEFAULT_BOX_ID)).toBe(4000);
