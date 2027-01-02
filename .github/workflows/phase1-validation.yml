@@ -3,7 +3,7 @@ name: Phase 1 validation
 on:
   push:
     branches:
-      - "fase-1/**"
+      - "fase-*/**"
   pull_request:
     branches:
       - main
