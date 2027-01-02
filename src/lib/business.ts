@@ -523,6 +523,10 @@ export interface SaleInput {
 
 export function commitSale(state: AppState, input: SaleInput): { state: AppState; id: string } {
   if (!input.lines.length) throw new Error("Agrega al menos un producto a la venta.");
+  const uniqueProducts = new Set(input.lines.map((line) => line.productId));
+  if (uniqueProducts.size !== input.lines.length) {
+    throw new Error("No repitas el mismo producto en varias líneas de la venta.");
+  }
   requiredBox(state, input.boxId);
   const client = input.clientId ? state.clients.find((item) => item.id === input.clientId) : null;
   if (input.clientId && !client) throw new Error("Selecciona un cliente válido.");
@@ -533,6 +537,7 @@ export function commitSale(state: AppState, input: SaleInput): { state: AppState
   let costCUP = 0;
   const lines = input.lines.map((line) => {
     const product = requiredProduct(state, line.productId);
+    if (!product.active) throw new Error(`${product.name} está inactivo.`);
     validateQuantity(product, line.quantity);
     if (!Number.isFinite(line.unitPrice) || line.unitPrice < 0) {
       throw new Error("El precio no puede ser negativo.");
@@ -551,6 +556,7 @@ export function commitSale(state: AppState, input: SaleInput): { state: AppState
     costCUP += lineCostCUP;
     return {
       productId: product.id,
+      productName: product.name,
       presentation: product.presentation,
       baseUnit: product.baseUnit,
       unitsPerPresentation: product.unitsPerPresentation,
