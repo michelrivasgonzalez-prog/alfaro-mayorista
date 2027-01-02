@@ -153,7 +153,7 @@ function defaultUnitPrice(product: { priceWholesaleCUP: number; priceRetailCUP: 
   return currency === "CUP" ? cupPrice : rate > 0 ? cupPrice / rate : 0;
 }
 
-function SaleDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function SaleDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { state, actions, currentUser } = useBusiness();
   const [date, setDate] = useState(todayISO());
   const [type, setType] = useState<SaleType>("mayorista");
