@@ -3,7 +3,9 @@ import { getCashBalance, registerExpense, registerManualCashMovement } from "@/l
 import { createEmptyState, DEFAULT_BOX_ID } from "@/lib/demo-data";
 
 function withCash(currency: "CUP" | "USD", amount: number) {
-  return registerManualCashMovement(createEmptyState(), {
+  const state = createEmptyState();
+  state.currentRate = 400;
+  return registerManualCashMovement(state, {
     date: "2027-01-02",
     type: "apertura",
     direction: "entrada",
