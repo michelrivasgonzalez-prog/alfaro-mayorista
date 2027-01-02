@@ -1317,7 +1317,8 @@ export function getCashCloseSummary(
   }
 
   const movements = state.cashMovements.filter(
-    (movement) => movement.boxId === boxId && movement.currency === currency && !movement.reversedBy,
+    (movement) =>
+      movement.boxId === boxId && movement.currency === currency && !movement.reversedBy,
   );
   const before = movements.filter((movement) => movement.date.slice(0, 10) < date);
   const daily = movements.filter((movement) => movement.date.slice(0, 10) === date);
