@@ -130,7 +130,7 @@ export function CashCountDialog({ boxId, children }: { boxId: string; children: 
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const expected = getCashBalance(state, currency, boxId);
-  const difference = (Number(physicalAmount) || 0) - expected;
+  const difference = physicalAmount === "" ? null : Number(physicalAmount) - expected;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -168,7 +168,7 @@ export function CashCountDialog({ boxId, children }: { boxId: string; children: 
           </div>
           <div className="grid grid-cols-2 gap-3 rounded-lg bg-muted/60 p-3 text-sm">
             <div><p className="text-xs text-muted-foreground">Saldo contable</p><p className="mt-1 font-semibold">{formatMoney(expected, currency)}</p></div>
-            <div><p className="text-xs text-muted-foreground">Diferencia estimada</p><p className={difference < 0 ? "mt-1 font-semibold text-destructive" : "mt-1 font-semibold"}>{formatMoney(difference, currency)}</p></div>
+            <div><p className="text-xs text-muted-foreground">Diferencia estimada</p><p className={difference < 0 ? "mt-1 font-semibold text-destructive" : "mt-1 font-semibold"}>{difference === null ? "—" : formatMoney(difference, currency)}</p></div>
           </div>
           <div className="space-y-2">
             <Label htmlFor="cash-count-physical">Efectivo físico contado ({currency})</Label>
